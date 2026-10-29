@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-APP_NAME="Bob LearnHNS"
+APP_NAME="Bob LearnHNS Updater Fixture"
 APP_BUNDLE_NAME="${APP_NAME}.app"
-PRODUCT_NAME="Bob LearnHNS"
+PRODUCT_NAME="Bob LearnHNS Updater Fixture"
 VERSION="$(node -p "require('./package.json').version")"
 OUTPUT_DIR="release"
 NOTARY_MAX_ATTEMPTS="${NOTARY_MAX_ATTEMPTS:-240}"

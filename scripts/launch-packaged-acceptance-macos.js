@@ -31,7 +31,7 @@ const CASES = [
 ];
 
 function usage() {
-  console.error(`Usage: node scripts/launch-packaged-acceptance-macos.js <Bob LearnHNS.app> --profile-root <absolute-path> (--initialize [--scenario ${Object.keys(SCENARIO_DEFINITIONS).join('|')}]|--reuse) --accept-disposable-profile`);
+  console.error(`Usage: node scripts/launch-packaged-acceptance-macos.js <Fixture.app> --profile-root <absolute-path> (--initialize [--scenario ${Object.keys(SCENARIO_DEFINITIONS).join('|')}]|--reuse) --accept-disposable-profile [--allow-upgrade-exit]`);
   process.exit(2);
 }
 
@@ -44,6 +44,7 @@ function parseArgs(argv) {
     else if (value === '--initialize') result.initialize = true;
     else if (value === '--reuse') result.reuse = true;
     else if (value === '--accept-disposable-profile') result.accepted = true;
+    else if (value === '--allow-upgrade-exit') result.allowUpgradeExit = true;
     else usage();
   }
   return result;
@@ -121,7 +122,7 @@ async function main() {
   if (!args.appPath || !args.profileRoot || args.initialize === args.reuse || !args.accepted) usage();
 
   const appPath = path.resolve(args.appPath);
-  const executable = path.join(appPath, 'Contents', 'MacOS', 'Bob LearnHNS');
+  const executable = path.join(appPath, 'Contents', 'MacOS', path.basename(appPath, '.app'));
   if (!fs.existsSync(executable)) throw new Error(`Packaged executable not found: ${executable}`);
   const profileRoot = assertSafeProfileRoot(args.profileRoot);
   const manifest = args.initialize
@@ -172,7 +173,7 @@ async function main() {
     throw new Error(`Packaged acceptance did not write a status report: ${manifest.statusPath}`);
   }
   const status = JSON.parse(fs.readFileSync(manifest.statusPath, 'utf8'));
-  if (!status.shutdownCompleted || status.ok !== true) {
+  if ((!args.allowUpgradeExit && !status.shutdownCompleted) || status.ok !== true) {
     throw new Error(`Packaged acceptance shutdown was not clean. See ${manifest.statusPath}.`);
   }
   if (result.code !== 0) throw new Error(`Packaged acceptance app exited ${result.code} (${result.signal || 'no signal'}).`);

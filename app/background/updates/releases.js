@@ -1,14 +1,15 @@
-import https from 'https';
+import http from 'http';
 import semver from 'semver';
 
-export const RELEASES_URL = 'https://github.com/shadstoneofficial/bob-wallet/releases';
-export const RELEASE_API = 'https://api.github.com/repos/shadstoneofficial/bob-wallet/releases/latest';
+// This private, separately signed fixture never contacts the public release feed.
+export const RELEASES_URL = 'http://127.0.0.1:18764/releases';
+export const RELEASE_API = 'http://127.0.0.1:18764/api/releases/latest';
 
 // Metadata only. No credentials, wallet identifiers, automatic checks or redirects.
 export function fetchLatestRelease() {
   return new Promise((resolve, reject) => {
     let size = 0;
-    const request = https.get(RELEASE_API, {headers: {
+    const request = http.get(RELEASE_API, {headers: {
       Accept: 'application/vnd.github+json', 'User-Agent': 'Bob-LearnHNS-update-check',
     }}, response => {
       if (response.statusCode !== 200) {

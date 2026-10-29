@@ -25,6 +25,7 @@ const DEEPLINK_PROTOCOLS = new Set(['bob:', 'bob-learnhns:']);
 const isPackagedSmokeTest = process.env.BOB_PACKAGED_SMOKE_TEST === 'true';
 const isPackagedAcceptanceTest = process.env.BOB_PACKAGED_ACCEPTANCE_TEST === 'true';
 const isPackagedTestMode = isPackagedSmokeTest || isPackagedAcceptanceTest;
+const isPrivateUpdaterFixture = true;
 const packagedSmokeProfile = process.env.BOB_SMOKE_PROFILE || '';
 let Sentry = null;
 let earlyStartupError = null;
@@ -50,6 +51,9 @@ try {
   packagedAcceptanceConfig = loadAcceptanceConfig(process.env, {
     appDataPath: app.getPath('appData'),
   });
+  if (isPrivateUpdaterFixture && !packagedAcceptanceConfig) {
+    throw new Error('Private updater fixture requires an isolated packaged-acceptance manifest.');
+  }
   if (packagedAcceptanceConfig) {
     process.env.BOB_ACCEPTANCE_NODE_MODE = packagedAcceptanceConfig.nodeMode;
   }
@@ -83,7 +87,9 @@ if (isLearnHnsForkBuild) {
   const isolatedUserData = isPackagedSmokeTest && smokeUserData && path.isAbsolute(smokeUserData)
     ? smokeUserData
     : packagedAcceptanceConfig?.userData;
-  app.setPath('userData', isolatedUserData || path.join(app.getPath('appData'), 'Bob LearnHNS'));
+  const safeFallback = path.join(require('os').tmpdir(), 'bob-updater-fixture-unactivated');
+  require('fs').mkdirSync(safeFallback, {recursive: true, mode: 0o700});
+  app.setPath('userData', isolatedUserData || safeFallback);
 }
 
 try {
@@ -368,7 +374,9 @@ if (isPrimaryInstance) {
       () => { didFireQuitHandlers = true; },
     ]);
     let updatesController;
-    if (!isPackagedTestMode) {
+    // Private updater acceptance build: retain the isolated packaged policy
+    // while exercising the real updater path against a loopback release feed.
+    if (!isPackagedTestMode || isPackagedAcceptanceTest) {
       updatesController = require('./background/updates/service').start(server, {
         app, testMode: false, wallet: services.wallet.service,
         shutdown: async () => {
