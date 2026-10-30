@@ -79,21 +79,17 @@ if (packagedErrorMonitor) {
   };
 }
 
-if (isLearnHnsForkBuild) {
+if (isPrivateUpdaterFixture || isLearnHnsForkBuild) {
   process.env.BOB_LEARNHNS_FORK = 'true';
   process.env.BOB_LEARNHNS_TEST = 'true';
-  app.setName('Bob LearnHNS');
-  const smokeUserData = process.env.BOB_SMOKE_USER_DATA;
-  const isolatedUserData = isPackagedSmokeTest && smokeUserData && path.isAbsolute(smokeUserData)
-    ? smokeUserData
-    : packagedAcceptanceConfig?.userData;
-  const safeFallback = path.join(require('os').tmpdir(), 'bob-updater-fixture-unactivated');
-  require('fs').mkdirSync(safeFallback, {recursive: true, mode: 0o700});
-  app.setPath('userData', isolatedUserData || safeFallback);
+  app.setName('Bob LearnHNS Updater Fixture');
+  const safeFallback = require('fs').mkdtempSync(
+    path.join(require('os').tmpdir(), 'bob-updater-fixture-unactivated-'));
+  app.setPath('userData', packagedAcceptanceConfig?.userData || safeFallback);
 }
 
 try {
-  if (!isPackagedTestMode) {
+  if (!isPrivateUpdaterFixture && !isPackagedTestMode) {
     Sentry = require('@sentry/electron/main');
     require('./sentry');
   }
@@ -119,7 +115,7 @@ function sendDeeplink(url) {
   else pendingStartupDeeplinks.push(url);
 }
 
-if (!isPackagedTestMode && isLearnHnsForkBuild) {
+if (!isPrivateUpdaterFixture && !isPackagedTestMode && isLearnHnsForkBuild) {
   if (process.env.NODE_ENV === 'development' && (process.platform === 'win32' || process.platform === 'linux')) {
     app.setAsDefaultProtocolClient('bob-learnhns', process.execPath, [
       path.resolve(path.join(app.getAppPath(), 'dist', 'main.js')),
@@ -131,15 +127,15 @@ if (!isPackagedTestMode && isLearnHnsForkBuild) {
   } else {
     app.setAsDefaultProtocolClient('bob-learnhns');
   }
-} else if (!isPackagedTestMode && process.env.NODE_ENV === 'development' && (process.platform === 'win32' || process.platform === 'linux')) {
+} else if (!isPrivateUpdaterFixture && !isPackagedTestMode && process.env.NODE_ENV === 'development' && (process.platform === 'win32' || process.platform === 'linux')) {
   app.setAsDefaultProtocolClient('bob', process.execPath, [
     path.resolve(path.join(app.getAppPath(), 'dist', 'main.js')),
   ]);
-} else if (!isPackagedTestMode && (process.platform === 'win32' || process.platform === 'linux')) {
+} else if (!isPrivateUpdaterFixture && !isPackagedTestMode && (process.platform === 'win32' || process.platform === 'linux')) {
   app.setAsDefaultProtocolClient('bob', process.execPath, [
     path.resolve(path.join(app.getAppPath(), 'main.js')),
   ]);
-} else if (!isPackagedTestMode) {
+} else if (!isPrivateUpdaterFixture && !isPackagedTestMode) {
   app.setAsDefaultProtocolClient('bob');
 }
 
@@ -376,7 +372,7 @@ if (isPrimaryInstance) {
     let updatesController;
     // Private updater acceptance build: retain the isolated packaged policy
     // while exercising the real updater path against a loopback release feed.
-    if (!isPackagedTestMode || isPackagedAcceptanceTest) {
+    if (isPackagedAcceptanceTest) {
       updatesController = require('./background/updates/service').start(server, {
         app, testMode: false, wallet: services.wallet.service,
         shutdown: async () => {

@@ -33,13 +33,12 @@
   "build": {
     "productName": "Bob LearnHNS Updater Fixture",
     "appId": "com.learnhns.BobUpdaterFixture",
-    "extraResources": [{"from": "resources/manual-update.yml", "to": "manual-update.yml"}],
-    "protocols": {
-      "name": "bob-wallet",
-      "schemes": [
-        "bob-learnhns"
-      ]
-    },
+    "extraResources": [
+      {
+        "from": "resources/manual-update.yml",
+        "to": "manual-update.yml"
+      }
+    ],
     "files": [
       "dist/",
       "package.json",
@@ -114,7 +113,9 @@
   "keywords": [],
   "homepage": "https://bobwallet.io/",
   "overrides": {
-    "electron-updater": {"js-yaml": "4.3.2"},
+    "electron-updater": {
+      "js-yaml": "4.3.2"
+    },
     "@babel/runtime": "7.26.10",
     "ajv@^6": "6.14.0",
     "bdb": "1.6.2",
