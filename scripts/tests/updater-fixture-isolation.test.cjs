@@ -44,4 +44,5 @@ test('private package cannot claim production URL schemes or updater cache', () 
   assert.equal(fs.readFileSync(path.join(__dirname, '../../resources/manual-update.yml'), 'utf8').trim(),
     'updaterCacheDirName: bob-learnhns-private-fixture-updater');
   assert.ok(source.indexOf('if (earlyStartupError) throw earlyStartupError;') < source.indexOf('await services.shakedex.start(server)'));
+  assert.ok(source.indexOf('if (isPrivateUpdaterFixture) {\n      app.exit(1);') < source.indexOf('await dialog.showMessageBox'));
 });

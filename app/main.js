@@ -198,6 +198,11 @@ if (isPrimaryInstance) {
       return;
     }
 
+    if (isPrivateUpdaterFixture) {
+      app.exit(1);
+      return;
+    }
+
     try {
       await dialog.showMessageBox(null, {
         type: 'error',
