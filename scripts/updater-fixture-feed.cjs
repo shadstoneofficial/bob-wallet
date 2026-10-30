@@ -11,9 +11,10 @@ const base = 'http://127.0.0.1:18764/releases';
 const files = ['arm64', 'x64'].flatMap(arch => [
   `Bob.LearnHNS-${version}-${arch}.zip`, `latest-${arch}-mac.yml`,
 ]).filter(name => fs.existsSync(path.join(directory, name)));
-if (!files.includes(`Bob.LearnHNS-${version}-arm64.zip`)
-    || !files.includes('latest-arm64-mac.yml')) {
-  throw new Error('The arm64 signed fixture ZIP and manifest are required.');
+if (!['arm64', 'x64'].some(arch =>
+  files.includes(`Bob.LearnHNS-${version}-${arch}.zip`)
+    && files.includes(`latest-${arch}-mac.yml`))) {
+  throw new Error('A signed fixture ZIP and matching architecture manifest are required.');
 }
 const assets = files.map(name => {
   const file = path.join(directory, name);
