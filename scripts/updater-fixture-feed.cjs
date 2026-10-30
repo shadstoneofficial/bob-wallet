@@ -28,12 +28,13 @@ const release = {tag_name: `v${version}`, draft: false, prerelease: false,
 
 http.createServer((request, response) => {
   if (request.method !== 'GET') { response.writeHead(405).end(); return; }
-  if (request.url === '/api/releases/latest') {
+  const pathname = new URL(request.url, base).pathname;
+  if (pathname === '/api/releases/latest') {
     response.writeHead(200, {'Content-Type': 'application/json'}).end(JSON.stringify(release));
     return;
   }
   const prefix = `/releases/download/v${version}/`;
-  const name = request.url.startsWith(prefix) ? request.url.slice(prefix.length) : '';
+  const name = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : '';
   if (!files.includes(name)) { response.writeHead(404).end(); return; }
   response.writeHead(200, {'Content-Type': name.endsWith('.zip') ? 'application/zip' : 'text/yaml',
     'Content-Length': fs.statSync(path.join(directory, name)).size});
