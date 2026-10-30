@@ -95,6 +95,10 @@ fi
 NOTARY_ARGS=()
 if [[ -n "${NOTARY_KEYCHAIN_PROFILE:-}" ]]; then
     NOTARY_ARGS=(--keychain-profile "${NOTARY_KEYCHAIN_PROFILE}")
+elif [[ -n "${NOTARY_KEY_FILE:-}" ]]; then
+    require_env "NOTARY_KEY_ID"
+    require_env "NOTARY_ISSUER_ID"
+    NOTARY_ARGS=(--key "${NOTARY_KEY_FILE}" --key-id "${NOTARY_KEY_ID}" --issuer "${NOTARY_ISSUER_ID}")
 else
     require_env "APPLE_ID"
     require_env "APPLE_APP_SPECIFIC_PASSWORD"
