@@ -180,7 +180,7 @@ test('real updater adapter remains manual and uses native verification only afte
     constructor() {super(); instance = this;}
     setFeedURL(feed) {this.feed = feed;}
     async checkForUpdates() {return {updateInfo: info()};}
-    async downloadUpdate() {calls.push('download'); this.emit('update-downloaded');}
+    async downloadUpdate() {calls.push('download'); this.emit('update-downloaded', {downloadedFile: '/fixture/update.zip'});}
     closeServerIfExists() {calls.push('close-proxy');}
   }
   const source = fs.readFileSync(path.join(__dirname, '../../app/background/updates/service.js'), 'utf8');
@@ -188,6 +188,8 @@ test('real updater adapter remains manual and uses native verification only afte
     presets: [['@babel/preset-env', {targets: {node: 'current'}}]]}).code;
   const exports = {};
   new Function('require', 'exports', 'process', compiled)(name => {
+    if (name === './payload') return {readMacBundleInfo: async () => ({CFBundleIdentifier: 'fixture'}),
+      validateMacPayload: async (file, expected) => {assert.equal(file, '/fixture/update.zip'); assert.equal(expected.version, '2.3.20'); calls.push('payload');}};
     if (name === './controller') return {UpdateController};
     if (name === './releases') return {fetchLatestRelease: async () => raw()};
     if (name === './gate') return {UpdateGate, walletIsBusy: () => false};
@@ -196,17 +198,17 @@ test('real updater adapter remains manual and uses native verification only afte
     return require(name);
   }, exports, {arch: 'arm64', platform: 'darwin', resourcesPath: '/inert-fixture'});
   const c = exports.start({setAdmissionGate() {}, withService() {}}, {
-    app: {getVersion: () => '2.3.19', isPackaged: true, isInApplicationsFolder: () => true},
+    app: {getVersion: () => '2.3.19', getPath: () => '/Fixture.app/Contents/MacOS/Fixture', isPackaged: true, isInApplicationsFolder: () => true},
     testMode: false, wallet: {}, shutdown: async () => calls.push('shutdown')});
   assert.deepEqual(calls, []);
   await c.check(); await c.download();
-  assert.deepEqual(calls, ['download']);
+  assert.deepEqual(calls, ['download', 'payload']);
   assert.equal(instance.autoDownload, false); assert.equal(instance.autoInstallOnAppQuit, false);
   assert.equal(instance.allowDowngrade, false); assert.equal(instance.allowPrerelease, false);
   assert.equal(instance.feed.channel, 'latest-arm64');
   assert.equal(instance.feed.url, `${RELEASES_URL}/download/v2.3.20/`);
   await c.install();
-  assert.deepEqual(calls, ['download', 'shutdown', 'native-check', 'native-install']);
+  assert.deepEqual(calls, ['download', 'payload', 'shutdown', 'native-check', 'native-install']);
 });
 
 test('updater view renders all four locales and discards late responses after unmount', async () => {

@@ -32,7 +32,10 @@ closed before this boundary; do not describe a staging timeout as proof that the
 old app will remain installed. Reopen Bob and check its displayed version.
 
 GitHub release/version/asset URLs, file name, architecture, size and SHA-512 metadata
-are checked before download. SHA-512 verifies transport integrity, not authorship.
+are checked before download. After SHA-512 verification, Bob reads the ZIP’s
+embedded application version, bundle identity and executable architecture. A
+mismatch fails the download before wallet shutdown or native staging. SHA-512
+verifies transport integrity, not authorship.
 macOS's native Squirrel verifier must accept the signed application before install.
 Signed upgrade tests below are still required; source mocks cannot prove publisher
 continuity, Gatekeeper acceptance, native staging or post-install profile recovery.

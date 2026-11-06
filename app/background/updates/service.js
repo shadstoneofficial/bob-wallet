@@ -1,6 +1,7 @@
 import {UpdateController} from './controller';
 import {fetchLatestRelease} from './releases';
 import {UpdateGate, walletIsBusy} from './gate';
+import {readMacBundleInfo, validateMacPayload} from './payload';
 
 export function start(server, {app, testMode, wallet, shutdown}) {
   const gate = new UpdateGate();
@@ -25,10 +26,21 @@ export function start(server, {app, testMode, wallet, shutdown}) {
       updater.on('download-progress', info => progress(info.percent));
       const token = new CancellationToken();
       let cancelled = false;
-      updater.on('update-downloaded', () => { if (cancelled) updater.closeServerIfExists(); });
+      let downloadedFile;
+      updater.on('update-downloaded', info => {
+        downloadedFile = info.downloadedFile;
+        if (cancelled) updater.closeServerIfExists();
+      });
       return {
         check: async () => (await updater.checkForUpdates()).updateInfo,
-        download: () => updater.downloadUpdate(token),
+        download: async () => {
+          await updater.downloadUpdate(token);
+          const path = require('path');
+          const current = await readMacBundleInfo(path.join(path.dirname(app.getPath('exe')), '..', 'Info.plist'));
+          await validateMacPayload(downloadedFile, {
+            version: release.version, arch: process.arch, bundleId: current.CFBundleIdentifier,
+          });
+        },
         cancel: () => { cancelled = true; token.cancel(); updater.closeServerIfExists(); },
         stage: () => new Promise((resolve, reject) => {
           const native = require('electron').autoUpdater;
