@@ -223,6 +223,7 @@ test('persistent node close failure keeps updater shutdown fenced and prevents s
   const gate = new UpdateGate();
   const c = new UpdateController({gate, isBusy: () => false, shutdown, quit: () => {quit++;}});
   c.state = {stage: 'downloaded'};
+  c.release = {version: '2.3.23'};
   c.updater = {stage: async () => {staged++;}, install: () => t.fail('unexpected install')};
   await c.install();
   await c.close();

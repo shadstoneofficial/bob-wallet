@@ -380,6 +380,19 @@ if (isPrimaryInstance) {
     if (isPackagedAcceptanceTest) {
       updatesController = require('./background/updates/service').start(server, {
         app, testMode: false, wallet: services.wallet.service,
+        onInstallFailure: () => {
+          // Native quitAndInstall closes windows before asynchronous native work
+          // finishes. A new renderer cannot log into an already closed wallet.
+          const window = mainWindowModule.getMainWindow();
+          if (window && !window.isDestroyed()) {
+            menuBuilder.openUpdates().catch(() => console.error('Update recovery navigation failed.'));
+          } else {
+            dialog.showMessageBox({type: 'error', title: 'Bob update could not complete',
+              message: 'The wallet is closed. Close Bob and reopen it before continuing.',
+              buttons: ['Close Bob'], noLink: true,
+            }).then(() => updatesController.close()).catch(() => console.error('Update recovery close failed.'));
+          }
+        },
         shutdown: async () => {
           updateShutdown = true;
           return finishUpdateShutdown();
