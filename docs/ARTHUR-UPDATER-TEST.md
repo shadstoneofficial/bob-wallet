@@ -1,6 +1,6 @@
-# Arthur: isolated MacBook updater test — December 6, 2026
+# Arthur: revised native-handoff retest — December 6, 2026
 
-Product source: Bob PR #34, `6d4294575fc84d9820bc1d46fac05a7d5e56cc4e`.
+Product source: Bob PR #34 with the revised native observer, awaited handoff and persistent diagnostics. Use the exact source/target commits in the new build handoff and each artifact kit’s `build-provenance.json`; the first run’s artifact hashes are obsolete for this retest.
 These are private acceptance fixtures, not public Bob releases. Source 2.3.22 → target 2.3.23; both identify as `com.learnhns.BobArthurUpdater20261206`, named **Bob LearnHNS Arthur Test.app**. Use Apple Silicon hardware. Record `uname -m` and macOS version. If this MacBook is Intel, stop and request x64 builds rather than claiming native arm64 acceptance.
 
 ## Boundaries
@@ -11,9 +11,40 @@ Use only this app, the supplied launcher and a newly generated disposable regtes
 
 1. Obtain both source/target artifacts from the specified GitHub Actions run (GitHub authentication required). Extract each into separate folders; keep manifests and ZIPs together. Run `shasum -a 256 -c SHA256SUMS.txt` in each folder.
 2. Validate both DMGs with `hdiutil verify`, `codesign --verify --verbose=2`, `xcrun stapler validate`, and `spctl --assess --type open --context context:primary-signature --verbose`. Mount read-only and verify contained app signatures, stapling, Gatekeeper, bundle identity, version and arm64 launcher. Inspect `Contents/Resources/app.asar` provenance against the supplied commit records. Never bypass Gatekeeper.
-3. Copy only the **source 2.3.22** fixture app to `/Applications/Bob LearnHNS Arthur Test.app`. If that exact path already exists, stop and identify it first; do not overwrite an unknown app. Keep your normal Bob untouched. Unmount the DMG before testing.
+3. Copy only the **source 2.3.22** fixture app to `/Applications/Bob LearnHNS Arthur Test.app`. For the retained fixture from the first test, first quit it and record its identity/version/commit with the new `scripts/arthur-installed-app.cjs` tool. Preserve a copy outside `/Applications` as evidence, then replace only this identified fixture with the revised source. Stop for an unknown bundle. Preserve the previous disposable profile and all native caches/logs; do not clear ShipIt state to manufacture a pass. Keep your normal Bob untouched. Unmount the DMG before testing.
 4. Extract the source's `Arthur-test-kit.zip`. Node.js 22 is sufficient; the kit uses Node built-ins and needs no npm install. Keep the kit's folder structure intact.
-5. Choose a NEW absolute directory for the disposable profile, for example `$HOME/Downloads/bob-arthur-updater-20261206-profile`. The launcher refuses a nonempty directory for initialization. Do not put logs in this profile root; the launcher validates its allowed entries.
+5. For a fresh run, choose a NEW absolute directory for the disposable profile, for example `$HOME/Downloads/bob-arthur-updater-20261206-profile`. The launcher refuses a nonempty directory for initialization. Do not put logs in this profile root; the launcher validates its allowed entries.
+
+For this retest, prefer reusing the retained disposable profile from Arthur’s failed run with `--reuse`. Do not initialize over it. Record both wallet addresses/balances/unlock behavior and Thai/dark preferences before attempting the revised installation.
+
+## Diagnostics and proof of replacement
+
+Keep terminal output outside the disposable profile root. The app writes privacy-bounded JSONL diagnostics inside `<profile>/user-data/update-diagnostics/` (use the manifest’s `userData` path locally if the directory differs; never send the manifest). Events distinguish:
+
+- `wallet-shutdown-start` / `wallet-shutdown-complete`;
+- `native-stage-start`, `native-checking-for-update`, `native-update-available`, `native-update-downloaded`, `native-stage-complete`, `native-error`;
+- `native-install-invoked`, `native-before-quit-for-update`, `app-before-quit`, `app-will-quit`;
+- `install-failed` with the failed phase, and `replacement-observed-on-launch` with the actual version/commit. `versionMatched` alone does not verify the candidate commit.
+
+The 120-second staging deadline is unchanged. No stage completion is synthesized from a served ZIP, ShipItState.plist or launcher exit. A separate 30-second install-handoff deadline catches a native quit that never reaches the app’s quit lifecycle.
+
+Before install, while a stage is stuck (after about 20 seconds, before recovery Close), and after the attempt, run the read-only collector from the kit:
+
+```sh
+node scripts/collect-arthur-native-diagnostics.cjs > /ABSOLUTE/EVIDENCE/native-diagnostics.json
+```
+
+Use separate filenames for before/during/after. It reads only the identified fixture’s installed provenance, permissions, ShipIt state/logs, helper status and a one-second native stack sample. It does not read wallet databases/manifests or change launchd, permissions, background-activity settings or caches. Record any macOS authorization prompt and its disposition without capturing credentials.
+
+For the launch on which you will click Restart and install, add these flags to the existing `--reuse --allow-upgrade-exit` command, replacing the commit with the **new target kit’s** `build-provenance.json` commit:
+
+```sh
+--expect-installed-version 2.3.23 --expect-installed-commit TARGET_COMMIT_FROM_NEW_KIT
+```
+
+After exit the launcher checks the actual installed plist and ASAR provenance for up to 30 seconds. It fails if the target version and commit are not both observed. Independently run `node scripts/arthur-installed-app.cjs "/Applications/Bob LearnHNS Arthur Test.app"` and recheck signatures/Gatekeeper. This filesystem observation does not prove wallet preservation: relaunch with `--reuse`, open both wallets and compare pre/post identities, addresses, balances, unlock/relock and locale/theme.
+
+The original pair succeeded twice on Janice’s machine with the same macOS version (fresh and cached download), including the same Objective-C warnings. The MacBook-specific cause is not established. Treat this as a diagnostic retest of confirmed observer/handoff fixes, not a claim that the MacBook failure is already resolved.
 
 ## Start the private update feed
 

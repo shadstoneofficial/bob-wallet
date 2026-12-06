@@ -45,6 +45,8 @@ function parseArgs(argv) {
     else if (value === '--reuse') result.reuse = true;
     else if (value === '--accept-disposable-profile') result.accepted = true;
     else if (value === '--allow-upgrade-exit') result.allowUpgradeExit = true;
+    else if (value === '--expect-installed-version') result.expectedVersion = argv[++index];
+    else if (value === '--expect-installed-commit') result.expectedCommit = argv[++index];
     else usage();
   }
   return result;
@@ -120,6 +122,8 @@ async function main() {
   if (process.platform !== 'darwin') throw new Error('Packaged acceptance launcher currently supports macOS only.');
   const args = parseArgs(process.argv.slice(2));
   if (!args.appPath || !args.profileRoot || args.initialize === args.reuse || !args.accepted) usage();
+  if (Boolean(args.expectedVersion) !== Boolean(args.expectedCommit)
+      || (args.expectedVersion && (!/^\d+\.\d+\.\d+$/.test(args.expectedVersion) || !/^[a-f0-9]{40}$/.test(args.expectedCommit)))) usage();
 
   const appPath = path.resolve(args.appPath);
   const executable = path.join(appPath, 'Contents', 'MacOS', path.basename(appPath, '.app'));
@@ -177,6 +181,20 @@ async function main() {
     throw new Error(`Packaged acceptance shutdown was not clean. See ${manifest.statusPath}.`);
   }
   if (result.code !== 0) throw new Error(`Packaged acceptance app exited ${result.code} (${result.signal || 'no signal'}).`);
+  if (args.expectedVersion) {
+    const {installedApp} = require('./arthur-installed-app.cjs');
+    const expires = Date.now() + 30000;
+    let observed;
+    do {
+      try { observed = installedApp(appPath); } catch (_) { /* Native atomic replacement may be in progress. */ }
+      if (observed?.version === args.expectedVersion && observed?.commit === args.expectedCommit && observed?.dirty === false) break;
+      await new Promise(resolve => setTimeout(resolve,500));
+    } while (Date.now() < expires);
+    console.log(`BOB_INSTALLED_OBSERVATION ${JSON.stringify(observed || null)}`);
+    if (observed?.version !== args.expectedVersion || observed?.commit !== args.expectedCommit || observed?.dirty !== false) {
+      throw new Error('Expected installed version/commit was not observed. Launcher exit is not installation success.');
+    }
+  }
   console.log(`Profile preserved for restart testing: ${profileRoot}`);
 }
 

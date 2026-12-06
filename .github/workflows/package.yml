@@ -36,7 +36,7 @@ jobs:
           git status --porcelain
       - run: npm ci
       - name: Test current updater and fixture isolation
-        run: node --test scripts/tests/updates.test.cjs scripts/tests/update-payload.test.cjs scripts/tests/update-discovery.test.cjs scripts/tests/updater-fixture-isolation.test.cjs
+        run: node --test scripts/tests/updates.test.cjs scripts/tests/update-payload.test.cjs scripts/tests/update-discovery.test.cjs scripts/tests/native-updates.test.cjs scripts/tests/updater-fixture-isolation.test.cjs
       - name: Sign notarize and staple private arm64 app and DMG
         run: npm run package-mac-notarized
         env:
@@ -52,6 +52,7 @@ jobs:
         run: |
           mkdir -p release/arthur-kit/scripts release/arthur-kit/app/background/packagedAcceptance
           cp scripts/launch-packaged-acceptance-macos.js scripts/updater-fixture-feed.cjs release/arthur-kit/scripts/
+          cp scripts/arthur-installed-app.cjs scripts/collect-arthur-native-diagnostics.cjs release/arthur-kit/scripts/
           cp app/background/packagedAcceptance/{runtime,policy,scenarios}.js release/arthur-kit/app/background/packagedAcceptance/
           cp docs/ARTHUR-UPDATER-TEST.md release/arthur-kit/README.md
           cp dist/build-provenance.json release/arthur-kit/
