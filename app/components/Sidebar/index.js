@@ -1,4 +1,4 @@
-import { shell } from 'electron';
+import UpdateNotice from '../UpdateNotice';
 import React, { Component } from 'react';
 import { withRouter, NavLink } from 'react-router-dom';
 import PropTypes from 'prop-types';
@@ -29,7 +29,6 @@ const nodeClient = clientStub(() => require('electron').ipcRenderer);
     walletHeight: state.wallet.walletHeight,
     rescanHeight: state.wallet.rescanHeight,
     address: state.wallet.receiveAddress,
-    updateAvailable: state.app.updateAvailable,
   }),
   dispatch => ({
   }),
@@ -56,7 +55,6 @@ class Sidebar extends Component {
     rescanHeight: PropTypes.number,
     network: PropTypes.string.isRequired,
     address: PropTypes.string,
-    updateAvailable: PropTypes.object,
   };
 
   static contextType = I18nContext;
@@ -258,7 +256,6 @@ class Sidebar extends Component {
       newBlockStatus,
       chainHeight,
       tip,
-      updateAvailable,
     } = this.props;
 
     return (
@@ -266,16 +263,7 @@ class Sidebar extends Component {
         <div className="sidebar__footer__version" title={`Bob LearnHNS ${pkg.version}`}>
           Bob LearnHNS v{pkg.version}
         </div>
-        {updateAvailable ? (
-          <div className="sidebar__footer__row">
-            <button
-              className="sidebar__footer__update-notif"
-              onClick={() => shell.openExternal(updateAvailable.url)}
-            >
-              {t('updateAvailable')} ({updateAvailable.version})
-            </button>
-          </div>
-        ) : null}
+        <UpdateNotice />
         {newBlockStatus ? (
           <div className="sidebar__footer__row">
             <div className="sidebar__footer__title">{newBlockStatus}</div>
