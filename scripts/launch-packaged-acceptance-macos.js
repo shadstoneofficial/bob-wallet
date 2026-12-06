@@ -31,7 +31,7 @@ const CASES = [
 ];
 
 function usage() {
-  console.error(`Usage: node scripts/launch-packaged-acceptance-macos.js <Fixture.app> --profile-root <absolute-path> (--initialize [--scenario ${Object.keys(SCENARIO_DEFINITIONS).join('|')}]|--reuse) --accept-disposable-profile [--allow-upgrade-exit]`);
+  console.error(`Usage: node scripts/launch-packaged-acceptance-macos.js <Fixture.app> --profile-root <absolute-path> (--initialize [--scenario ${Object.keys(SCENARIO_DEFINITIONS).join('|')}]|--reuse) --accept-disposable-profile [--allow-upgrade-exit] [--expect-installed-version VERSION --expect-installed-commit SHA]`);
   process.exit(2);
 }
 

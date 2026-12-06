@@ -18,7 +18,10 @@ try {
 try {
   result.helperDomain=result.appWritable && result.parentWritable ? `gui/${process.getuid()}` : 'system';
   const text=execute('/bin/launchctl',['print',`${result.helperDomain}/${BUNDLE_ID}.ShipIt`]);
-  result.helper=text.split('\n').filter(line=>/^\s*(state|pid|runs|last exit code|exit timeout|pended nondemand spawn) =/.test(line)).map(line=>line.trim());
+  result.helper={};
+  for (const key of ['state','pid','runs','last exit code','exit timeout','pended nondemand spawn']) {
+    result.helper[key]=text.match(new RegExp('^\\s*'+key+' = ([^\\n]+)$','m'))?.[1] || null;
+  }
 } catch (_) {result.helper=null;}
 for (const name of ['ShipIt_stdout.log','ShipIt_stderr.log']) {
   try {
