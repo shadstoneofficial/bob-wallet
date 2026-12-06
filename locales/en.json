@@ -1,9 +1,11 @@
 {
+  "updatesNotes": "Release notes",
+  "updatesAutomatic": "Check for updates automatically",
   "updatesInstalled": "Installed: %s",
   "updatesStage_disabled": "Updates are disabled in development and test profiles.",
   "updatesClose": "Finish closing Bob",
   "updatesTitle": "App updates",
-  "updatesManual": "Updates are checked only when you ask. Downloads do not restart Bob.",
+  "updatesManual": "Bob checks GitHub for stable releases automatically when enabled. Download and installation start only when you choose them. No wallet data is sent.",
   "updatesVersion": "Installed: %s · Latest checked: %s",
   "updatesCheck": "Check for updates",
   "updatesDownload": "Download update",

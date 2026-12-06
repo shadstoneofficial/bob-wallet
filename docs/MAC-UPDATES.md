@@ -1,14 +1,19 @@
-# Manual Mac updates
+# In-app updates
 
 This feature requires one manual installation of the first updater-enabled Bob
-release. It cannot add an updater to already installed v2.3.19 or earlier apps.
+release. It cannot add an updater to already installed apps without the updater (including v2.3.21).
 
 ## User flow
 
 Settings → General → App updates, or the app menu's Check for updates command,
 checks the latest stable release of `shadstoneofficial/bob-wallet`. Checks contact
-GitHub without wallet identifiers, keys or credentials. There is no startup
-check, background download, automatic install on ordinary quit, or downgrade.
+GitHub without wallet identifiers, keys or credentials. Automatic stable-release discovery is enabled by default, can be disabled in the
+update panel, and sends no wallet data. A backend timer checks after 30 seconds
+and then every six hours while Bob runs. Checks never download or install.
+Development and test profiles never schedule checks. There is no automatic
+download, automatic install on ordinary quit after download, or downgrade.
+The sidebar notice opens the update panel; a downloaded update shows Restart
+and install. Release notes render as bounded plain text.
 
 Supported Macs installed in Applications can download an architecture-specific
 ZIP. Downloading only caches the payload; it does not invoke native staging.
@@ -66,7 +71,8 @@ reviewed isolated upgrade fixture is needed; do not repurpose a production profi
 
 Verify these cases with exact old/new SHAs and checksums:
 
-1. No requests on startup; manual check, release notes, download progress, Later,
+1. Delayed automatic discovery, persisted opt-out, manual check, visible sidebar
+   notice, release notes, download progress, Later,
    normal quit after download without installation, then explicit install.
 2. Valid signed/stapled upgrade preserves balances, wallet selection, receipts,
    ambiguous retry locks and Shakedex proof backups; new version reopens cleanly.

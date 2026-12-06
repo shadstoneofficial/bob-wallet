@@ -1,9 +1,11 @@
 {
+  "updatesNotes": "更新说明",
+  "updatesAutomatic": "自动检查更新",
   "updatesInstalled": "已安装：%s",
   "updatesStage_disabled": "开发和测试配置中已禁用更新。",
   "updatesClose": "完成关闭 Bob",
   "updatesTitle": "应用更新",
-  "updatesManual": "仅在您主动检查时查找更新。下载不会重启 Bob。",
+  "updatesManual": "启用后，Bob 会自动向 GitHub 检查稳定版本。下载和安装仅在您选择后开始，不会发送钱包数据。",
   "updatesVersion": "已安装：%s · 最近检查的版本：%s",
   "updatesCheck": "检查更新",
   "updatesDownload": "下载更新",

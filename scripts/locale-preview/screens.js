@@ -1,3 +1,4 @@
+import UpdateNotice from '../../app/components/UpdateNotice';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Provider} from 'react-redux';
@@ -181,11 +182,14 @@ class AddonsReview extends Addons {
 }
 function CatalogReview() {return <AddonsReview location={{pathname: '/addons'}} history={{push: noop}} deeplinkParams={{}} />;}
 const screens = {
+  'update-notice': [class extends UpdateNotice {
+    constructor(props) { super(props); this.state = {stage: query.get('phase') || 'available', target: '2.3.22'}; }
+  }, '/settings/general'],
   updates: [class extends Updates {
     constructor(props) {
       super(props);
       this.state = {stage: query.get('phase') || 'downloaded', version: '2.3.19', target: '2.3.20',
-        installable: true, url: 'https://github.com/shadstoneofficial/bob-wallet/releases/tag/v2.3.20'};
+        automatic: true, notes: 'Wallet update: improved update discovery and validation.', installable: true, url: 'https://github.com/shadstoneofficial/bob-wallet/releases/tag/v2.3.20'};
     }
   }, '/settings/general'],
   selling: [() => <div className="my-domain"><Records name="fixture" network="regtest"

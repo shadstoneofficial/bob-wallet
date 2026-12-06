@@ -1,3 +1,5 @@
+import {UpdateDiscovery} from './discovery';
+import {get, put} from '../db/service';
 import {UpdateController} from './controller';
 import {fetchLatestRelease} from './releases';
 import {UpdateGate, walletIsBusy} from './gate';
@@ -55,8 +57,17 @@ export function start(server, {app, testMode, wallet, shutdown}) {
       };
     },
   });
+  const discovery = new UpdateDiscovery({controller,
+    read: () => get('setting/automaticUpdates'), write: value => put('setting/automaticUpdates', value),
+    closing: () => gate.closing,
+  });
+  app.once('before-quit', () => discovery.stop());
   server.withService('Updates', {
-    getState: () => controller.getState(), check: () => controller.check(),
+    getState: () => discovery.getState(), setAutomatic: async value => {
+      const release = gate.enter('UpdatePreference.write');
+      try { return await discovery.setAutomatic(value); } finally { release(); }
+    },
+    check: () => controller.check(),
     download: () => controller.download(), install: () => controller.install(), close: () => controller.close(),
   });
   return controller;

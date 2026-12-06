@@ -190,6 +190,8 @@ test('real updater adapter remains manual and uses native verification only afte
   new Function('require', 'exports', 'process', compiled)(name => {
     if (name === './payload') return {readMacBundleInfo: async () => ({CFBundleIdentifier: 'fixture'}),
       validateMacPayload: async (file, expected) => {assert.equal(file, '/fixture/update.zip'); assert.equal(expected.version, '2.3.20'); calls.push('payload');}};
+    if (name === './discovery') return require('../../app/background/updates/discovery');
+    if (name === '../db/service') return {get: async () => false, put: async () => {}};
     if (name === './controller') return {UpdateController};
     if (name === './releases') return {fetchLatestRelease: async () => raw()};
     if (name === './gate') return {UpdateGate, walletIsBusy: () => false};
@@ -198,7 +200,7 @@ test('real updater adapter remains manual and uses native verification only afte
     return require(name);
   }, exports, {arch: 'arm64', platform: 'darwin', resourcesPath: '/inert-fixture'});
   const c = exports.start({setAdmissionGate() {}, withService() {}}, {
-    app: {getVersion: () => '2.3.19', getPath: () => '/Fixture.app/Contents/MacOS/Fixture', isPackaged: true, isInApplicationsFolder: () => true},
+    app: {once() {}, getVersion: () => '2.3.19', getPath: () => '/Fixture.app/Contents/MacOS/Fixture', isPackaged: true, isInApplicationsFolder: () => true},
     testMode: false, wallet: {}, shutdown: async () => calls.push('shutdown')});
   assert.deepEqual(calls, []);
   await c.check(); await c.download();
