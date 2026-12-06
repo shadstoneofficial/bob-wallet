@@ -33,16 +33,16 @@ for (const extra of [{}, {BOB_PACKAGED_SMOKE_TEST: 'true', BOB_SMOKE_USER_DATA: 
     vm.runInNewContext(code, sandbox);
     assert.match(sandbox.result.earlyStartupError.message, /requires an isolated/);
     assert.equal(sandbox.result.Sentry, null);
-    assert.deepEqual(calls, [['name', 'Bob LearnHNS Updater Fixture'],
-      ['userData', '/tmp/bob-updater-fixture-unactivated-unique']]);
+    assert.deepEqual(calls, [['name', 'Bob LearnHNS Arthur Test'],
+      ['userData', '/tmp/bob-arthur-updater-unactivated-unique']]);
   });
 }
 test('private package cannot claim production URL schemes or updater cache', () => {
   const pkg = require('../../package.json');
   assert.equal(pkg.build.protocols, undefined);
-  assert.equal(pkg.build.appId, 'com.learnhns.BobUpdaterFixture');
+  assert.equal(pkg.build.appId, 'com.learnhns.BobArthurUpdater20261206');
   assert.equal(fs.readFileSync(path.join(__dirname, '../../resources/manual-update.yml'), 'utf8').trim(),
-    'updaterCacheDirName: bob-learnhns-private-fixture-updater');
+    'updaterCacheDirName: bob-arthur-updater-20261206');
   assert.ok(source.indexOf('if (earlyStartupError) throw earlyStartupError;') < source.indexOf('await services.shakedex.start(server)'));
   assert.ok(source.indexOf('if (isPrivateUpdaterFixture) {\n      app.exit(1);') < source.indexOf('await dialog.showMessageBox'));
 });

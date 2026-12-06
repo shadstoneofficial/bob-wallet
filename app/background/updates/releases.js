@@ -2,8 +2,8 @@ import http from 'http';
 import semver from 'semver';
 
 // This private, separately signed fixture never contacts the public release feed.
-export const RELEASES_URL = 'http://127.0.0.1:18764/releases';
-export const RELEASE_API = 'http://127.0.0.1:18764/api/releases/latest';
+export const RELEASES_URL = 'http://127.0.0.1:18766/releases';
+export const RELEASE_API = 'http://127.0.0.1:18766/api/releases/latest';
 
 // Metadata only. No credentials, wallet identifiers, automatic checks or redirects.
 export function fetchLatestRelease() {

@@ -7,7 +7,7 @@ const version = process.argv[3];
 if (!directory || !path.isAbsolute(directory) || !/^\d+\.\d+\.\d+$/.test(version)) {
   throw new Error('Use an absolute fixture asset directory and a numeric version.');
 }
-const base = 'http://127.0.0.1:18764/releases';
+const base = 'http://127.0.0.1:18766/releases';
 const files = ['arm64', 'x64'].flatMap(arch => [
   `Bob.LearnHNS-${version}-${arch}.zip`, `latest-${arch}-mac.yml`,
 ]).filter(name => fs.existsSync(path.join(directory, name)));
@@ -30,6 +30,7 @@ const release = {tag_name: `v${version}`, draft: false, prerelease: false,
 http.createServer((request, response) => {
   if (request.method !== 'GET') { response.writeHead(405).end(); return; }
   const pathname = new URL(request.url, base).pathname;
+  console.log(JSON.stringify({at: new Date().toISOString(), method: request.method, pathname}));
   if (pathname === '/api/releases/latest') {
     response.writeHead(200, {'Content-Type': 'application/json'}).end(JSON.stringify(release));
     return;
@@ -40,6 +41,6 @@ http.createServer((request, response) => {
   response.writeHead(200, {'Content-Type': name.endsWith('.zip') ? 'application/zip' : 'text/yaml',
     'Content-Length': fs.statSync(path.join(directory, name)).size});
   fs.createReadStream(path.join(directory, name)).pipe(response);
-}).listen(18764, '127.0.0.1', () => {
+}).listen(18766, '127.0.0.1', () => {
   console.log(`Private updater fixture feed ready for v${version} on loopback only.`);
 });

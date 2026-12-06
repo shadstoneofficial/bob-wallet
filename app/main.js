@@ -82,9 +82,9 @@ if (packagedErrorMonitor) {
 if (isPrivateUpdaterFixture || isLearnHnsForkBuild) {
   process.env.BOB_LEARNHNS_FORK = 'true';
   process.env.BOB_LEARNHNS_TEST = 'true';
-  app.setName('Bob LearnHNS Updater Fixture');
+  app.setName('Bob LearnHNS Arthur Test');
   const safeFallback = require('fs').mkdtempSync(
-    path.join(require('os').tmpdir(), 'bob-updater-fixture-unactivated-'));
+    path.join(require('os').tmpdir(), 'bob-arthur-updater-unactivated-'));
   app.setPath('userData', packagedAcceptanceConfig?.userData || safeFallback);
 }
 
