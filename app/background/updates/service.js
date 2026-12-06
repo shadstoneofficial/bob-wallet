@@ -4,8 +4,11 @@ import {UpdateController} from './controller';
 import {fetchLatestRelease} from './releases';
 import {UpdateGate, walletIsBusy} from './gate';
 import {readMacBundleInfo, validateMacPayload} from './payload';
+import {NativeUpdateSession} from './native';
+import {createUpdateDiagnostics} from './diagnostics';
 
-export function start(server, {app, testMode, wallet, shutdown}) {
+export function start(server, {app, testMode, wallet, shutdown, onInstallFailure}) {
+  const diagnostics = createUpdateDiagnostics(app);
   const gate = new UpdateGate();
   server.setAdmissionGate(gate);
   const controller = new UpdateController({
@@ -13,10 +16,17 @@ export function start(server, {app, testMode, wallet, shutdown}) {
     enabled: app.isPackaged && !testMode,
     installable: process.platform === 'darwin' && app.isInApplicationsFolder(),
     fetchRelease: fetchLatestRelease, gate, isBusy: () => walletIsBusy(wallet), shutdown, quit: () => app.quit(),
+    diagnostics, onInstallFailure,
     makeUpdater: (release, progress) => {
       const {MacUpdater} = require('electron-updater');
       const {CancellationToken} = require('builder-util-runtime');
       const updater = new MacUpdater();
+      const session = new NativeUpdateSession({native: require('electron').autoUpdater, app,
+        record: (event, details) => {
+          diagnostics.record(event, details);
+          if (['native-stage-start', 'native-stage-pending', 'native-error'].includes(event)) diagnostics.snapshot(event);
+        },
+      });
       updater.updateConfigPath = require('path').join(process.resourcesPath, 'manual-update.yml');
       updater.autoDownload = false;
       updater.autoInstallOnAppQuit = false;
@@ -24,7 +34,7 @@ export function start(server, {app, testMode, wallet, shutdown}) {
       updater.allowDowngrade = false;
       updater.disableDifferentialDownload = true;
       updater.setFeedURL({provider: 'generic', url: release.base, channel: `latest-${process.arch}`});
-      updater.on('error', () => {}); // Errors are surfaced through the operation promise.
+      updater.on('error', () => {}); // Native errors also stay observed through install handoff.
       updater.on('download-progress', info => progress(info.percent));
       const token = new CancellationToken();
       let cancelled = false;
@@ -42,18 +52,13 @@ export function start(server, {app, testMode, wallet, shutdown}) {
           await validateMacPayload(downloadedFile, {
             version: release.version, arch: process.arch, bundleId: current.CFBundleIdentifier,
           });
+          session.assertHealthy();
+          diagnostics.record('payload-validated', {target: release.version});
         },
-        cancel: () => { cancelled = true; token.cancel(); updater.closeServerIfExists(); },
-        stage: () => new Promise((resolve, reject) => {
-          const native = require('electron').autoUpdater;
-          const clean = () => { native.removeListener('error', fail); native.removeListener('update-downloaded', done); };
-          const fail = error => { clean(); reject(error); };
-          const done = () => { clean(); resolve(); };
-          native.once('error', fail);
-          native.once('update-downloaded', done);
-          try { native.checkForUpdates(); } catch (error) { fail(error); }
-        }),
-        install: () => require('electron').autoUpdater.quitAndInstall(),
+        cancel: () => { cancelled = true; session.abandon(); token.cancel(); updater.closeServerIfExists(); },
+        stage: () => session.stage(),
+        install: () => session.install(),
+        abandon: () => session.abandon(),
       };
     },
   });

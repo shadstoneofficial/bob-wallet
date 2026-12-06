@@ -9,12 +9,14 @@ export function deadline(promise, milliseconds, label) {
 
 // All dependencies are injected so safety tests never import Electron or a wallet.
 export class UpdateController {
-  constructor({version, arch, enabled, installable, fetchRelease, makeUpdater, gate, isBusy, shutdown, quit, timeouts = {}}) {
+  constructor({version, arch, enabled, installable, fetchRelease, makeUpdater, gate, isBusy, shutdown, quit, diagnostics, onInstallFailure = () => {}, timeouts = {}}) {
     Object.assign(this, {version, arch, enabled, installable, fetchRelease, makeUpdater, gate, isBusy, shutdown, quit});
     this.state = {stage: enabled ? 'idle' : 'disabled', version};
+    this.diagnostics = diagnostics || {record() {}, begin() {}, snapshot() {}};
+    this.onInstallFailure = onInstallFailure;
     // Internal dependency injection for deterministic tests; never supplied by IPC.
     this.timeouts = {check: 20000, metadata: 30000, download: 30 * 60 * 1000,
-      shutdown: 60000, stage: 120000, ...timeouts};
+      shutdown: 60000, stage: 120000, handoff: 30000, ...timeouts};
   }
 
   async getState() {
@@ -63,15 +65,27 @@ export class UpdateController {
       return this.getState();
     }
     this.state = {...this.state, stage: 'installing', error: null};
+    this.diagnostics.begin(this.release.version);
+    let phase = 'wallet-shutdown';
     try {
       // Close the wallet before native staging: Squirrel can install staged updates
       // on a subsequent normal quit. No native staging occurs while the wallet runs.
+      this.diagnostics.record('wallet-shutdown-start');
       await deadline(this.shutdown(), this.timeouts.shutdown, 'Wallet shutdown');
+      this.diagnostics.record('wallet-shutdown-complete');
+      phase = 'native-staging';
       await deadline(this.updater.stage(), this.timeouts.stage, 'macOS update verification');
-      this.updater.install();
+      this.diagnostics.record('native-stage-complete');
+      phase = 'install-handoff';
+      await deadline(this.updater.install(), this.timeouts.handoff, 'macOS install handoff');
+      this.diagnostics.record('install-handoff-observed');
     } catch (error) {
       // A partial shutdown must never reopen financial RPC admission or auto-install.
       this.state = {...this.state, stage: 'installFailed', error: error.message};
+      this.updater.abandon?.();
+      this.diagnostics.record('install-failed', {phase});
+      this.diagnostics.snapshot(phase);
+      this.onInstallFailure();
     }
     return this.getState();
   }
@@ -79,7 +93,9 @@ export class UpdateController {
   async close() {
     if (this.state.stage !== 'installFailed') throw new Error('Close recovery is not available.');
     try {
+      this.diagnostics.record('recovery-close-requested');
       await deadline(this.shutdown(), this.timeouts.shutdown, 'Wallet shutdown');
+      this.diagnostics.record('recovery-wallet-shutdown-complete');
       this.quit();
     } catch (error) { this.state.error = error.message; }
     return this.getState();

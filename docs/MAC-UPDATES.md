@@ -89,3 +89,11 @@ Verify these cases with exact old/new SHAs and checksums:
 
 Native verification and installer replacement are NOT TESTED by Node tests or
 static UI fixtures. A source-test pass is not public-release approval.
+
+## Native handoff diagnostics (December 6, 2026)
+
+The native observer is registered before download/staging and remains active through `quitAndInstall()`. The controller waits for the app's `will-quit` event, catches asynchronous native install errors, and abandons timed-out attempts without retriggering native checks. `before-quit-for-update` proves invocation only. Native staging remains bounded at 120 seconds; a separately bounded 30-second handoff reports failure if the app does not quit. Neither event proves replacement.
+
+`<userData>/update-diagnostics/events.jsonl` records wallet shutdown start/completion, native check/available/completion/error, install invocation, quit events, failure phase, and next-launch comparison of actual running version against the requested target. Native state snapshots contain version/identity-match booleans, app/parent writability and the helper's launchd status. They do not alter permissions or launchd, log wallet data, or infer completion from ShipItState.plist. Raw native error messages/URLs/headers are excluded from these diagnostic records.
+
+Arthur's original signed pair stalled before native completion on his MacBook; both fresh and cached-download attempts with that unchanged pair succeeded on Janice's Mac running the same macOS 27.2.1 build. Objective-C attribute warnings occurred on successful attempts too. These observations do not establish the MacBook-specific cause. The revised pair fixes confirmed error-observation/handoff gaps and supplies the missing diagnostic evidence; acceptance still requires installed target version **and target commit**, followed by reopening both disposable wallets. Do not clear ShipIt caches or bypass native signature checks to make a retest pass.

@@ -172,9 +172,10 @@ test('per-architecture manifests describe exact ZIP bytes', async () => {
 test('real updater adapter remains manual and uses native verification only after shutdown', async () => {
   const {EventEmitter} = require('events');
   const native = new EventEmitter();
+  const app = new EventEmitter();
   const calls = [];
   native.checkForUpdates = () => {calls.push('native-check'); queueMicrotask(() => native.emit('update-downloaded'));};
-  native.quitAndInstall = () => calls.push('native-install');
+  native.quitAndInstall = () => {calls.push('native-install'); queueMicrotask(() => app.emit('will-quit'));};
   let instance;
   class FakeUpdater extends EventEmitter {
     constructor() {super(); instance = this;}
@@ -190,6 +191,8 @@ test('real updater adapter remains manual and uses native verification only afte
   new Function('require', 'exports', 'process', compiled)(name => {
     if (name === './payload') return {readMacBundleInfo: async () => ({CFBundleIdentifier: 'fixture'}),
       validateMacPayload: async (file, expected) => {assert.equal(file, '/fixture/update.zip'); assert.equal(expected.version, '2.3.20'); calls.push('payload');}};
+    if (name === './native') return require('../../app/background/updates/native');
+    if (name === './diagnostics') return {createUpdateDiagnostics: () => ({record() {}, begin() {}, snapshot() {}})};
     if (name === './discovery') return require('../../app/background/updates/discovery');
     if (name === '../db/service') return {get: async () => false, put: async () => {}};
     if (name === './controller') return {UpdateController};
@@ -200,7 +203,7 @@ test('real updater adapter remains manual and uses native verification only afte
     return require(name);
   }, exports, {arch: 'arm64', platform: 'darwin', resourcesPath: '/inert-fixture'});
   const c = exports.start({setAdmissionGate() {}, withService() {}}, {
-    app: {once() {}, getVersion: () => '2.3.19', getPath: () => '/Fixture.app/Contents/MacOS/Fixture', isPackaged: true, isInApplicationsFolder: () => true},
+    app: Object.assign(app, {getVersion: () => '2.3.19', getPath: () => '/Fixture.app/Contents/MacOS/Fixture', isPackaged: true, isInApplicationsFolder: () => true}),
     testMode: false, wallet: {}, shutdown: async () => calls.push('shutdown')});
   assert.deepEqual(calls, []);
   await c.check(); await c.download();
