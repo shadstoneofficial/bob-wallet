@@ -23,6 +23,11 @@ basket attempts. It then closes Shakedex, the node/wallet and application databa
 Only successful shutdown permits macOS native verification/staging and restart.
 Windows/Linux and releases without update metadata offer official manual downloads.
 
+macOS may request authorization while preparing the installation. Check for its
+system prompt and approve it yourself if you intend to install this update. Bob
+does not collect the administrator password. In the December 6 MacBook retest,
+native preparation took about 95 seconds including this authorization wait.
+
 Errors are visible. Check failures can retry. Download failures require reopening
 Bob before another attempt, avoiding overlapping native updater instances. A
 partially failed shutdown keeps wallet RPCs blocked; Finish closing Bob retries
@@ -97,3 +102,15 @@ The native observer is registered before download/staging and remains active thr
 `<userData>/update-diagnostics/events.jsonl` records wallet shutdown start/completion, native check/available/completion/error, install invocation, quit events, failure phase, and next-launch comparison of actual running version against the requested target. Native state snapshots contain version/identity-match booleans, app/parent writability and the helper's launchd status. They do not alter permissions or launchd, log wallet data, or infer completion from ShipItState.plist. Raw native error messages/URLs/headers are excluded from these diagnostic records.
 
 Arthur's original signed pair stalled before native completion on his MacBook; both fresh and cached-download attempts with that unchanged pair succeeded on Janice's Mac running the same macOS 27.2.1 build. Objective-C attribute warnings occurred on successful attempts too. These observations do not establish the MacBook-specific cause. The revised pair fixes confirmed error-observation/handoff gaps and supplies the missing diagnostic evidence; acceptance still requires installed target version **and target commit**, followed by reopening both disposable wallets. Do not clear ShipIt caches or bypass native signature checks to make a retest pass.
+
+The revised pair subsequently passed Arthur's core acceptance on macOS 27.2.1
+(26B131), with user approval of a macOS authorization popup. Independent inspection
+confirmed installed 2.3.23 at `c1b24e7cfb31749ab15a7869a9e2f4e6db4e574e`, an ASAR
+hash matching the signed target, and valid signature/stapling/Gatekeeper. Both
+original disposable wallets retained addresses, zero balances and unlock/relock;
+Thai/dark preferences survived. The observed 94.741-second native stage was within
+the unchanged deadline. This does not prove unattended installation, populated
+transaction/proof preservation, or the full four-language target layout matrix.
+
+For beta preparation and the evidence boundaries, see
+[MAC-UPDATES-BETA-CHECKLIST.md](./MAC-UPDATES-BETA-CHECKLIST.md).

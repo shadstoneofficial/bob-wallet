@@ -99,6 +99,52 @@ test('controller catches asynchronous install rejection and retains wallet admis
   assert.deepEqual(events, ['wallet-shutdown-start','wallet-shutdown-complete','native-stage-complete','install-failed']);
 });
 
+test('missing quit handoff times out with recovery, and late quit cannot restore success', async () => {
+  const f = setup(), gate = new UpdateGate(), events = [];
+  let recoveries = 0, closes = 0;
+  f.native.checkForUpdates = () => f.native.emit('update-downloaded');
+  const c = new UpdateController({version: '2.3.22', gate, isBusy: () => false,
+    shutdown: async () => {}, quit: () => {closes++;},
+    onInstallFailure: () => {recoveries++;}, timeouts: {handoff: 5},
+    diagnostics: {begin() {}, snapshot() {}, record: (event, details) => events.push({event, ...details})}});
+  c.state.stage = 'downloaded'; c.release = {version: '2.3.23'}; c.updater = f.session;
+  await c.install();
+  assert.equal(c.state.stage, 'installFailed');
+  assert.match(c.state.error, /install handoff timed out/);
+  assert.equal(recoveries, 1);
+  assert(gate.closing);
+  assert.equal(f.counts().installs, 1);
+  f.app.emit('will-quit');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(c.state.stage, 'installFailed');
+  assert(!events.some(e => e.event === 'install-handoff-observed'));
+  assert(events.some(e => e.event === 'install-failed' && e.phase === 'install-handoff'));
+  await c.close();
+  assert.equal(closes, 1);
+  assert.equal(f.counts().installs, 1);
+  f.session.dispose();
+});
+
+test('native authorization/storage rejection keeps the wallet fenced and never invokes install', async () => {
+  // These are native-event injection checks, not physical permission/disk tests.
+  for (const code of ['EACCES', 'ENOSPC']) {
+    const f = setup(), gate = new UpdateGate();
+    f.native.checkForUpdates = () => queueMicrotask(() => f.native.emit('error',
+      Object.assign(new Error('Native preparation rejected'), {code})));
+    const c = new UpdateController({version: '2.3.22', gate, isBusy: () => false,
+      shutdown: async () => {}});
+    c.state.stage = 'downloaded'; c.release = {version: '2.3.23'}; c.updater = f.session;
+    await c.install();
+    assert.equal(c.state.stage, 'installFailed');
+    assert(gate.closing);
+    assert.equal(f.counts().installs, 0);
+    f.native.emit('update-downloaded');
+    assert.equal(f.counts().installs, 0);
+    await assert.rejects(c.install(), /Download an update first/);
+    f.session.dispose();
+  }
+});
+
 test('replacement journal compares the actual new process version, never a prior successful exit', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bob-updater-diagnostics-'));
   const app = version => ({getPath: () => dir, getVersion: () => version});
