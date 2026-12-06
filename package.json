@@ -2,7 +2,7 @@
   "name": "bob-wallet",
   "productName": "Bob LearnHNS Arthur Test",
   "author": "Kyokan Group, Inc.",
-  "version": "2.3.22",
+  "version": "2.3.23",
   "description": "A Handshake wallet and auction manager.",
   "scripts": {
     "build": "./scripts/package.sh",
