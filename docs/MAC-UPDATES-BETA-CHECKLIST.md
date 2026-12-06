@@ -60,3 +60,15 @@ References: [Windows command-spawn advisory](https://github.com/advisories/GHSA-
 [tar containment advisory](https://github.com/advisories/GHSA-mhqm-9wj8-w7r4).
 Shakedex backup creation/listing must pass using synthetic data after the update;
 no production wallet or proof archive is opened by that test.
+
+## Packaged smoke teardown correction
+
+The first 2.3.24 packaging attempt passed signing/notarization but caught a test
+teardown race: after recreating the window, the test closed the database while
+the renderer was still starting its backend. HTML load is now followed by an
+explicit successful Node.start/Wallet.isReady barrier for each renderer. The
+test closes the window, fences/drains admitted IPC, then closes databases.
+These hooks run only in packaged smoke mode. Production updater, wallet and
+shutdown behavior are unchanged. Failed startup, missing readiness, drain
+timeouts and structured backend errors still fail the test; no timeout was
+extended and no backend error was suppressed.

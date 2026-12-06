@@ -82,6 +82,8 @@ function validateSmokeResult({result, stdout, stderr, reportPath, smokeProfile, 
     'dockReopenCreatedWindow',
     'dockReopenLoaded',
     'secondRendererProcessStarted',
+    'firstBackendReady',
+    'secondBackendReady',
     'shutdownCompleted',
   ];
   const failed = required.filter(key => report[key] !== true);
