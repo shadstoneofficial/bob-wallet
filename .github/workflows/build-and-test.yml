@@ -7,7 +7,7 @@ on:
   push:
     branches: [master]
   pull_request:
-    branches: [master]
+    branches: [master, codex/wallet-safe-updates]
   workflow_dispatch:
 
 jobs:

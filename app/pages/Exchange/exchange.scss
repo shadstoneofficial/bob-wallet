@@ -864,3 +864,28 @@ body.bob-theme-dark {
   color: $manatee-gray;
   margin: 0;
 }
+
+.exchange-market-listing {
+  margin-top: 8px;
+  max-width: 320px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  small { display: block; opacity: .75; }
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+    button {
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      padding: 4px 6px;
+      cursor: pointer;
+      &:disabled { opacity: .5; cursor: default; }
+    }
+  }
+}

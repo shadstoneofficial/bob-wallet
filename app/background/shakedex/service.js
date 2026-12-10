@@ -43,6 +43,33 @@ import {
 } from '../../utils/marketplaceRequest.js';
 
 let db;
+let marketSelectionGeneration = 0;
+const {createBobMarketRenewal} = require('./bobMarketRenewal');
+const {service: marketRenewal, resolveMarketScope, assertMarketScope} = createBobMarketRenewal({
+  walletService, nodeService, getMarketApiHost, getMarketGeneration: () => marketSelectionGeneration,
+  get, put, listingPrefix, decrypt,
+});
+
+export const getListingMarketState = (ref, refresh = true) => marketRenewal.state(ref, refresh);
+export const prepareMarketRenewal = ref => marketRenewal.prepare(ref);
+export const renewMarketListing = (ref, quoteId, passphrase) => marketRenewal.renew(ref, quoteId, passphrase);
+export const downloadMarketProof = ref => marketRenewal.download(ref);
+renewMarketListing.suppressLogging = true;
+
+async function findMarketReference(auction) {
+  const walletId = walletService.name;
+  const network = nodeService.networkName;
+  const host = await getMarketApiHost();
+  const listings = await getListings(walletId);
+  const listing = listings.find(item => item.auction?.name === auction.name
+    && item.auction?.lockingTxHash === auction.lockingTxHash
+    && item.auction?.lockingOutputIdx === auction.lockingOutputIdx
+    && item.auction?.publicKey === auction.publicKey);
+  if (!listing) return null;
+  return resolveMarketScope({walletId, network, host, name: auction.name,
+    transferTxHash: listing.nameLock.transferTxHash, lockingTxHash: auction.lockingTxHash,
+    lockingOutputIdx: auction.lockingOutputIdx, publicKey: auction.publicKey});
+}
 
 const SHAKEDEX_CHANNEL_SETTINGS_KEY = 'exchange/settings/shakedexChannelHost';
 const SHAKEDEX_BROADCAST_REJECTION_CHECK_DELAYS = [500, 1500, 3000];
@@ -188,10 +215,11 @@ export async function getExchangeSales() {
 }
 
 export async function listAuction(auction) {
+  const scope = await findMarketReference(auction);
   const proof = JSON.stringify(auction);
   const {body, headers} = buildProofUploadPayload(auction, proof);
 
-  const resp = await fetch(`${await getMarketApiBaseUrl()}/api/upload-proof`, {
+  const resp = await fetch(`${scope ? `https://${scope.host}` : await getMarketApiBaseUrl()}/api/upload-proof`, {
     method: 'POST',
     headers,
     body,
@@ -216,7 +244,12 @@ export async function listAuction(auction) {
   }
 
   if (resp.ok && !json.error) {
-    await saveMarketSubmission(auction, json);
+    if (scope) {
+      await assertMarketScope(scope);
+      await saveMarketSubmission(auction, json, scope);
+      try { await marketRenewal.recordUpload(scope, json); }
+      catch (_) { json.marketRefreshRequired = true; }
+    }
   }
   return json;
 }
@@ -393,11 +426,13 @@ export async function validateShakedexChannelHost(host) {
 
 export async function setShakedexChannelHost(host) {
   const normalizedHost = normalizeShakedexChannelHost(host);
+  marketSelectionGeneration++;
   await put(SHAKEDEX_CHANNEL_SETTINGS_KEY, normalizedHost);
   return getShakedexChannelSettings();
 }
 
 export async function resetShakedexChannelHost() {
+  marketSelectionGeneration++;
   await del(SHAKEDEX_CHANNEL_SETTINGS_KEY);
   return getShakedexChannelSettings();
 }
@@ -513,9 +548,9 @@ async function publishPendingListing(nameLock, params) {
   return json;
 }
 
-async function saveMarketSubmission(auction, response) {
+async function saveMarketSubmission(auction, response, scope) {
   const updates = [];
-  await iteratePrefix(listingPrefix(), (key, value) => {
+  await iteratePrefix(listingPrefix(scope.walletId), (key, value) => {
     const listing = JSON.parse(value.toString('utf-8'));
     const listingAuction = listing.auction || {};
     if (
@@ -529,6 +564,7 @@ async function saveMarketSubmission(auction, response) {
           ...listing,
           marketSubmission: {
             submittedAt: Date.now(),
+            host: scope.host, network: scope.network,
             response,
           },
         },
@@ -1381,6 +1417,10 @@ function getContext(passphrase = null) {
 
 const sName = 'Shakedex';
 const methods = {
+  getListingMarketState,
+  prepareMarketRenewal,
+  renewMarketListing,
+  downloadMarketProof,
   fulfillSwap,
   getFulfillments,
   finalizeSwap,
@@ -1425,6 +1465,7 @@ export async function start(server) {
       'launchAuction',
       'createPrivateAuction',
       'listAuction',
+      'renewMarketListing',
       'setShakedexChannelHost',
       'resetShakedexChannelHost',
     ],

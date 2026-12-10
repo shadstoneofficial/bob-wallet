@@ -1,3 +1,4 @@
+import MarketListing from '../../app/pages/Exchange/MarketListing';
 import UpdateNotice from '../../app/components/UpdateNotice';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -181,7 +182,20 @@ class AddonsReview extends Addons {
   }
 }
 function CatalogReview() {return <AddonsReview location={{pathname: '/addons'}} history={{push: noop}} deeplinkParams={{}} />;}
+class RenewalReview extends MarketListing {
+  constructor(props) {
+    super(props);
+    const phase = query.get('phase') || 'confirmed';
+    this.state = {...this.state, market: {status: phase === 'unavailable' ? 'unavailable' : 'confirmed',
+      expiresAt: 1799000000, checkedAt: 1796800000000, price: 2000000,
+      pending: phase === 'pending', stale: phase === 'unavailable',
+      error: phase === 'unavailable' ? 'Market connection unavailable.' : ''},
+      quote: phase === 'review' ? {name: 'example', host: 'market.learnhns.com',
+        previousExpiresAt: 1799000000, expiresAt: 1828000000} : null};
+  }
+}
 const screens = {
+  'market-renewal': [() => <div style={{padding: 24}}><RenewalReview reference={{name: 'example'}} canRenew /></div>, '/exchange'],
   'update-notice': [class extends UpdateNotice {
     constructor(props) { super(props); this.state = {stage: query.get('phase') || 'available', target: '2.3.22'}; }
   }, '/settings/general'],
