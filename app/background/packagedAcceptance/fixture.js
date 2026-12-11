@@ -96,7 +96,9 @@ async function seedDisposableMultiwallet(services, config) {
   const scenarioPlan = buildControlledScenarioPlan(config.scenario);
   const runtime = require('./productRuntime').getProductRuntime();
   if (runtime) await runtime.attachWalletService(walletService);
-  const sourceFixture = runtime && scenarioPlan.fixtureType === 'restore-history'
+  const sourceFixture = runtime && scenarioPlan.fixtureType === 'market-renewal'
+    ? await runtime.initializeMarket(services)
+    : runtime && scenarioPlan.fixtureType === 'restore-history'
     ? await runtime.initializeRestore(services)
     : runtime && scenarioPlan.evidenceClass === 'source-product-path'
     ? {status: 'INTERACTIVE FIXTURE IMPLEMENTED', snapshot: await runtime.describe(), packagedUiStatus: 'NOT TESTED'}

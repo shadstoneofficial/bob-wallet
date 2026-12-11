@@ -1,0 +1,70 @@
+// Opt-in local packaged test. No release, signing credentials or public services.
+process.env.NODE_BACKEND = 'js';
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {initializeProfile} = require('./launch-packaged-acceptance-macos');
+const {sanitizeAcceptanceEnvironment} = require('../app/background/packagedAcceptance/policy');
+const {runChild, parseStructuredEvents} = require('./lib/packaged-smoke-runner.cjs');
+const {createDesktopMarket} = require('./lib/market-desktop-server.cjs');
+
+async function main() {
+  assert(process.platform === 'darwin', 'macOS desktop required.');
+  const appPath = path.resolve(process.argv[2] || '');
+  const executable = path.join(appPath, 'Contents/MacOS/Bob LearnHNS');
+  assert(fs.existsSync(executable), 'Pass the locally built app path.');
+  const source = process.env.BOB_MARKET_SOURCE;
+  const python = process.env.BOB_MARKET_PYTHON;
+  assert(source && python, 'Set the isolated Market source and Python environment paths.');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bob-market-desktop-'));
+  const asarPath = path.join(appPath, 'Contents/Resources/app.asar');
+  const asar = require('asar');
+  const provenance = JSON.parse(asar.extractFile(asarPath, 'dist/build-provenance.json').toString());
+  const evidence = {appPath, provenance, asarSHA256: crypto.createHash('sha256').update(fs.readFileSync(asarPath)).digest('hex'),
+    marketSource: source, marketSourceHashes: Object.fromEntries(
+      ['app/blueprints/api.py', 'app/blueprints/main.py', 'app/listing_renewal.py', 'app/proof_verifier.py', 'requirements.txt']
+        .map(file => [file, crypto.createHash('sha256').update(fs.readFileSync(path.join(source, file))).digest('hex')])), cases: []};
+  console.log(`Desktop evidence: ${root}`);
+  for (const mode of ['success', 'retry', 'reconcile']) {
+    const scenario = mode === 'success' ? 'market-renewal' : `market-renewal-${mode}`;
+    const profileRoot = path.join(root, mode);
+    const config = initializeProfile(profileRoot, scenario);
+    config.marketAutomation = true;
+    const market = await createDesktopMarket({userData: config.userData, mode, source, python});
+    try {
+      const reports = [];
+      for (let run = 1; run <= (mode === 'success' ? 1 : 2); run++) {
+        config.statusPath = path.join(profileRoot, `runtime-status-${Date.now()}-${run}.json`);
+        config.eventLogPath = path.join(profileRoot, `backend-events-${Date.now()}-${run}.jsonl`);
+        const manifestPath = path.join(profileRoot, 'manifest.json');
+        fs.writeFileSync(manifestPath, JSON.stringify(config), {mode: 0o600});
+        const env = sanitizeAcceptanceEnvironment(process.env);
+        for (const key of Object.keys(env)) if (key.startsWith('BOB_') || key === 'NODE_OPTIONS' || key === 'ELECTRON_RUN_AS_NODE') delete env[key];
+        Object.assign(env, {BOB_LEARNHNS_FORK: 'true', BOB_PACKAGED_ACCEPTANCE_TEST: 'true',
+          BOB_ACCEPTANCE_USER_DATA: config.userData, BOB_ACCEPTANCE_MANIFEST: manifestPath,
+          BOB_ACCEPTANCE_TOKEN: config.activationToken});
+        console.log(`Running ${scenario}, app process ${run}.`);
+        const result = await runChild({executable, env, timeoutMs: 150000});
+        fs.writeFileSync(path.join(config.userData, `desktop-process-${run}.log`), result.stdout + '\n' + result.stderr, {mode: 0o600});
+        assert(!result.result.timeout && result.result.code === 0, `App failed; see ${config.userData}/desktop-process-${run}.log`);
+        const status = JSON.parse(fs.readFileSync(config.statusPath, 'utf8'));
+        assert(status.ok && status.shutdownCompleted && status.backendErrors.length === 0, 'Clean backend shutdown required.');
+        assert(parseStructuredEvents(result.stdout + result.stderr).length === 0, 'Unexpected structured backend errors.');
+        const report = JSON.parse(fs.readFileSync(path.join(config.userData, `market-desktop-result-${run}.json`), 'utf8'));
+        assert(report.ok, report.error);
+        assert(report.phase === (mode !== 'success' && run === 1 ? 'restart-required' : 'complete'));
+        reports.push(report);
+      }
+      const server = market.evidence();
+      assert(server.pins === 1 && server.posts === (mode === 'retry' ? 2 : 1), 'Exactly one market update required.');
+      if (mode === 'retry') assert(server.identicalRetries, 'Restart must replay identical bytes.');
+      evidence.cases.push({scenario, reports, server});
+      console.log(`Passed ${scenario}: ${server.posts} request(s), one pin, original proofs preserved.`);
+    } finally {await market.close();}
+  }
+  fs.writeFileSync(path.join(root, 'evidence.json'), JSON.stringify({...evidence, passed: true}, null, 2));
+  console.log(`Desktop acceptance passed: ${path.join(root, 'evidence.json')}`);
+}
+main().catch(error => {console.error(error.stack || error.message); process.exitCode = 1;});

@@ -25,6 +25,7 @@
     "test": "tape -r jsdom-global/register ./test-dist/test.js && node --test scripts/tests/basket-service.test.cjs scripts/tests/register-all-service.test.cjs scripts/tests/updates.test.cjs scripts/tests/update-payload.test.cjs scripts/tests/update-discovery.test.cjs scripts/tests/native-updates.test.cjs && npm run test:market-renewal && npm run test:packaged-harness",
     "test:market-renewal": "node --test scripts/tests/market-renewal.test.cjs scripts/tests/market-renewal-ui.test.cjs",
     "test:market-regtest": "node scripts/tests/market-renewal-regtest.cjs",
+    "test:market-desktop": "node scripts/test-market-desktop-macos.cjs",
     "test:packaged-harness": "node --test scripts/tests/packaged-acceptance.test.cjs scripts/tests/product-runtime.test.cjs scripts/tests/interactive-product.test.cjs scripts/tests/restore-runtime.test.cjs scripts/tests/embedded-restore.test.cjs scripts/tests/acceptance-routes.test.cjs scripts/tests/renderer-boundary.test.cjs scripts/tests/dependency-hardening.test.cjs scripts/tests/websocket-policy.test.cjs",
     "add-locale": "node scripts/add-locale.js",
     "check-all-locales": "node scripts/check-all-locales.js",

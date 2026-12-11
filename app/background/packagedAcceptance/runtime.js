@@ -157,6 +157,10 @@ function loadAcceptanceConfig(env, {appDataPath}) {
     throw new Error(`Unsupported packaged acceptance scenario: ${manifest.scenario || '<missing>'}.`);
   }
   const scenarioDefinition = getScenarioDefinition(manifest.scenario);
+  if (manifest.marketAutomation != null && (manifest.marketAutomation !== true
+      || scenarioDefinition.fixtureType !== 'market-renewal')) {
+    throw new Error('Desktop market automation requires a fixed market-renewal scenario.');
+  }
   if (manifest.nodeMode !== scenarioDefinition.nodeMode) {
     throw new Error(`Packaged acceptance scenario ${manifest.scenario} requires ${scenarioDefinition.nodeMode} node mode.`);
   }

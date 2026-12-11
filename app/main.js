@@ -468,6 +468,11 @@ if (isPrimaryInstance) {
 
     let firstWindow;
     if (packagedAcceptanceConfig) {
+      if (packagedAcceptanceConfig.marketAutomation) {
+        require('electron').session.defaultSession.webRequest.onBeforeRequest(
+          {urls: ['http://*/*', 'https://*/*']}, (_details, callback) => callback({cancel: true}),
+        );
+      }
       packagedErrorMonitor.setPhase('interactive');
       firstWindow = await initializeAcceptanceAfterWindow({
         showMainWindow: runtimeModules.showMainWindow,
@@ -491,6 +496,12 @@ if (isPrimaryInstance) {
     const menuBuilder = new runtimeModules.MenuBuilder({checkUpdates: () => updatesController?.check()});
     menuBuilder.buildMenu();
 
+    if (packagedAcceptanceConfig?.marketAutomation) {
+      require('./background/packagedAcceptance/marketDesktopDriver').runMarketDesktop({
+        config: packagedAcceptanceConfig, window: firstWindow, app,
+        market: require('./background/packagedAcceptance/productRuntime').getProductRuntime().marketRuntime,
+      }).catch(error => {console.error('Packaged test shutdown failed:', error); app.quit();});
+    }
     await runPackagedSmokeTest(firstWindow, services);
   }
 

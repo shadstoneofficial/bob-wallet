@@ -70,6 +70,7 @@ const PROTECTED_DB_KEYS = new Set([
   'acceptance-fixed-product-state-v1',
   'acceptance-register-state-v1',
   'acceptance-embedded-restore-v1',
+  'acceptance-market-renewal-v1',
   'connection_type',
   'network',
   'hsdPrefixDir',

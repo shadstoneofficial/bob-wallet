@@ -64,7 +64,9 @@ with tempfile.TemporaryDirectory(prefix='bob-renewal-market-') as folder:
                     result = {'status': response.status_code, 'body': response.get_json(), 'pins': len(pins)}
                 else:
                     route = request['route']
-                    assert route.startswith('/listing/') or route.startswith('/api/v2/listings/')
+                    assert (route.startswith('/listing/') or route.startswith('/api/v2/listings/')
+                            or route == '/api/v2/hsd/status' or route.startswith('/api/v2/coin/')
+                            or route.startswith('/api/v2/names/'))
                     response = client.post(route, json=request['body']) if 'body' in request else client.get(route)
                     result = {'status': response.status_code, 'body': response.get_json(), 'pins': len(pins)}
                 print(json.dumps(result), flush=True)

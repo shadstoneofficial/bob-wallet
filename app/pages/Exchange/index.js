@@ -51,6 +51,7 @@ import SpinnerSVG from '../../assets/images/brick-loader.svg';
 import ConfirmFeeModal from './ConfirmFeeModal.js';
 import MiniModal from '../../components/Modal/MiniModal.js';
 import MarketListing from './MarketListing';
+import downloadJSON from '../../utils/downloadJSON';
 import {waitForPassphrase} from '../../ducks/walletActions';
 import {I18nContext} from "../../utils/i18n";
 import { Auction } from 'shakedex/src/auction.js';
@@ -951,17 +952,7 @@ export class Exchange extends Component {
     }
   };
 
-  downloadJSON = (filename, content) => {
-    const blob = new Blob([`${content}\r\n`], {type: 'application/json;charset=utf-8'});
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', filename);
-    document.body.appendChild(link); // Required for FF
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  };
+  downloadJSON = downloadJSON;
 
   openPrivateSaleModal = (listing) => {
     this.setState({

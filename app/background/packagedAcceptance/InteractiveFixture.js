@@ -13,6 +13,7 @@ import {Records} from '../../components/Records';
 import {buildSaleReview} from '../../addons/shakex/records';
 import {Resource} from 'hsd/lib/dns/resource';
 import {FIXED_RESOURCE} from './data';
+import MarketFixture from './MarketFixture';
 import './fixture.scss';
 export {FIXED_RESOURCE} from './data';
 
@@ -67,6 +68,11 @@ export default function InteractiveFixture() {
       && fixture?.state.controlStep === 1 && name === names[0] ? '2' : '1', blindAmount: '1',
   }])), [names, fixture?.plan.fixtureType, fixture?.state.controlStep]);
   if (!fixture) return <main><p>Preparing isolated acceptance fixture...</p><p role="alert">{notice}</p></main>;
+  if (fixture.plan.fixtureType === 'market-renewal') return <main className="acceptance-fixture">
+    <h2>Isolated acceptance: {fixture.plan.scenario}</h2>
+    <p role="alert">{notice}</p>
+    {fixture.market ? <MarketFixture fixture={fixture.market}/> : <p>Preparing generated regtest listing...</p>}
+  </main>;
   const getState = () => store.getState();
   const dispatch = action => {
     if (typeof action === 'function') return action(dispatch, getState);

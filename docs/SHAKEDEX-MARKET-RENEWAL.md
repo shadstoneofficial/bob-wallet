@@ -108,6 +108,37 @@ English review at 1280px, Russian dark and Thai light reviews at 800px, and the
 Chinese dark unavailable state at 800px. This is component layout verification,
 not a signed desktop installation test.
 
+## Isolated packaged desktop test
+
+`npm run test:market-desktop -- /absolute/path/to/Bob\ LearnHNS.app` runs three
+fixed macOS acceptance scenarios. Set `BOB_MARKET_SOURCE` and `BOB_MARKET_PYTHON`
+as for regtest. Use a local app built from a clean commit; this test does not
+publish, sign, notarize or install a release.
+
+The runner creates fresh disposable encrypted wallets and a generated in-memory
+HSD name/lock. A token-protected HTTPS listener binds only to `127.0.0.1` with a
+per-fixture certificate; its data comes from the real Market Flask routes over
+stdio and disposable SQLite/fake pin storage. The app uses its production
+`MarketListing`, password modal, IPC, backend adapter, encrypted lock signing,
+exchange DB and JSON download helper. The only signing exception to acceptance
+policy is for that fixed regtest lock and market; general signing, transaction
+broadcasts, public market writes and renderer network requests remain blocked.
+
+The normal case reviews/cancels without signing, explicitly unlocks and renews,
+and downloads the proof. Two recovery cases quit and launch another app process
+using the same profile: an unapplied request must replay identical bytes without
+another key decryption; an applied request with a lost response must reconcile
+without another POST. All cases require one pin, unchanged local/private proofs,
+unchanged downloaded sale terms, the confirmed downloaded expiry, and clean
+backend shutdown. Evidence, screenshots, logs, source hashes and the app ASAR
+hash are saved under the printed disposable evidence directory. Do not share its
+manifest/seed files: they contain generated test credentials.
+
+This verifies a local packaged desktop flow using the existing market-assisted
+SPV path. It does not certify external Pinata storage, mainnet interactions,
+full-node desktop mode, distribution signing/notarization or every wallet-switch
+and locale scenario. Those claims require their own acceptance evidence.
+
 ## Review base
 
 This feature is stacked on updater PR #34 at

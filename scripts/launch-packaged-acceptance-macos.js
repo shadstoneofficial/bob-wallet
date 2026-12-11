@@ -139,7 +139,9 @@ async function main() {
 
   console.log(`Launching isolated packaged acceptance profile: ${profileRoot}`);
   console.log(`Scenario: ${manifest.scenario}; node mode: ${manifest.nodeMode}.`);
-  console.log('Network: regtest; signing and live transaction fixtures: disabled; generated disposable wallets only.');
+  console.log(getScenarioDefinition(manifest.scenario).fixtureType === 'market-renewal'
+    ? 'Network: regtest; generated lock authorization and loopback market only; live transactions disabled.'
+    : 'Network: regtest; signing and live transaction fixtures: disabled; generated disposable wallets only.');
   for (const [id, status] of CASES) console.log(`${status.padEnd(10)} ${id}`);
 
   const childEnv = sanitizeAcceptanceEnvironment(process.env);
@@ -179,7 +181,8 @@ async function main() {
   console.log(`Profile preserved for restart testing: ${profileRoot}`);
 }
 
-main().catch(error => {
+if (require.main === module) main().catch(error => {
   console.error(error.stack || error.message);
   process.exitCode = 1;
 });
+module.exports = {initializeProfile, loadProfile, assertSafeProfileRoot};

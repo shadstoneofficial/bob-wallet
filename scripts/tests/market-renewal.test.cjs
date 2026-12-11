@@ -315,3 +315,18 @@ test('actual Bob adapter rejects prior wallet generations and network changes', 
   f.node.networkName = 'main';
   await assert.rejects(f.adapter.resolveMarketScope(f.scope), {code: 'MARKET_SCOPE_CHANGED'});
 });
+
+test('desktop fixture refuses public hosts, mainnet addresses and mismatched lock keys', () => {
+  const {validateFixture} = require('../../app/background/packagedAcceptance/marketRuntime');
+  const f = fixture();
+  const data = {network: 'regtest', host: '127.0.0.1:18000', token: 'ab'.repeat(32),
+    certificate: '-----BEGIN CERTIFICATE-----\nfixture', proof: f.original,
+    transferTxHash: 'cd'.repeat(32), privateKey: publicTestKey.toString('hex')};
+  assert.doesNotThrow(() => validateFixture(data));
+  for (const host of ['market.learnhns.com', 'localhost:18000', '127.0.0.1:99999', '127.0.0.1:18000@evil.test', '127.0.0.2:18000']) {
+    assert.throws(() => validateFixture({...data, host}), /loopback/);
+  }
+  assert.throws(() => validateFixture({...data, network: 'main'}), /Regtest/);
+  assert.throws(() => validateFixture({...data, proof: {...data.proof, paymentAddr: Address.fromHash(Buffer.alloc(20, 1)).toString('main')}}));
+  assert.throws(() => validateFixture({...data, privateKey: '02'.repeat(32)}), /key mismatch/);
+});
