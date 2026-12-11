@@ -5,6 +5,7 @@ import {I18nContext} from '../../utils/i18n';
 import {displayBalance} from '../../utils/balances';
 
 const date = seconds => moment(seconds * 1000).utc().format('YYYY-MM-DD HH:mm [UTC]');
+const MARKET_MAX_AGE = 5 * 60000;
 
 // This component owns only one scoped listing's UI. Epochs discard late replies
 // after wallet/network/channel changes, including A -> B -> A navigation.
@@ -13,15 +14,30 @@ export default class MarketListing extends Component {
   state = {market: null, busy: false, error: '', quote: null, done: false};
   epoch = 0;
   mounted = false;
-  componentDidMount() { this.mounted = true; this.refresh(false); }
+  componentDidMount() {
+    this.mounted = true;
+    this.refresh(false);
+  }
   componentDidUpdate(previous) {
     if (JSON.stringify(previous.reference) !== JSON.stringify(this.props.reference)
         || previous.revision !== this.props.revision) {
       this.epoch++;
       this.setState({market: null, busy: false, error: '', quote: null, done: false}, () => this.refresh(false));
     }
+    this.scheduleClock();
   }
-  componentWillUnmount() { this.mounted = false; this.epoch++; }
+  componentWillUnmount() { this.mounted = false; this.epoch++; clearTimeout(this.clockTimer); }
+  scheduleClock = () => {
+    clearTimeout(this.clockTimer);
+    const {market} = this.state;
+    const now = Date.now();
+    // Redraw only at a freshness/expiry/retry boundary; no background requests.
+    const deadlines = [market?.checkedAt + MARKET_MAX_AGE + 1, market?.retryAfter,
+      market?.expiresAt * 1000, (market?.expiresAt - 30 * 86400) * 1000]
+      .filter(value => Number.isFinite(value) && value > now);
+    if (deadlines.length) this.clockTimer = setTimeout(() => this.forceUpdate(),
+      Math.min(2147483647, Math.min(...deadlines) - now));
+  };
   current = epoch => this.mounted && epoch === this.epoch;
   refresh = async (force = true) => {
     const epoch = ++this.epoch;
@@ -88,15 +104,16 @@ export default class MarketListing extends Component {
     const {t} = this.context;
     const {market, busy, error, quote, done} = this.state;
     const confirmed = market?.status === 'confirmed';
+    const stale = market?.stale || !market?.checkedAt || Date.now() - market.checkedAt > MARKET_MAX_AGE;
     const expired = market?.expiresAt && market.expiresAt <= Date.now() / 1000;
     const retryBlocked = market?.retryAfter > Date.now();
     return <div className="exchange-market-listing" aria-live="polite">
       <strong>{t('marketExpiry')}</strong>
-      <div>{confirmed && !market.stale
+      <div>{confirmed && !stale
         ? (market.expiresAt === null ? t('marketNoExpiry') : date(market.expiresAt))
         : t(market?.status === 'not-listed' ? 'marketNotListed' : 'marketExpiryUnavailable')}</div>
       {market?.checkedAt && <small>{t('marketLastChecked', date(market.checkedAt / 1000))}</small>}
-      {(!confirmed || market?.stale) && market?.expiresAt && <div>{t('marketLastKnown', date(market.expiresAt))}</div>}
+      {(!confirmed || stale) && market?.expiresAt && <div>{t('marketLastKnown', date(market.expiresAt))}</div>}
       {confirmed && expired && <div>{t('marketVisibilityExpired')}</div>}
       {confirmed && !expired && market?.expiresAt && market.expiresAt - Date.now() / 1000 <= 30 * 86400
         && <div>{t('marketExpirySoon')}</div>}

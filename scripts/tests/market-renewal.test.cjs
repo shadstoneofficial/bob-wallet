@@ -184,6 +184,30 @@ test('HTTP transport pins origin, disallows redirects and parses rate limit', as
   await assert.rejects(transport({host: 'market.example'}, '/renew', {fixture: true}), err => err.status === 429 && err.retryAfter === 80);
   assert.equal(seen.url, 'https://market.example/renew'); assert.equal(seen.opts.redirect, 'error');
 });
+test('HTML rate-limit responses preserve the retry deadline across restart', async () => {
+  const {Response} = require('node-fetch');
+  const f = fixture(); const request = f.deps.request;
+  const transport = createMarketTransport(async () => new Response('<title>Too Many Requests</title>', {
+    status: 429, headers: {'retry-after': '90', 'content-type': 'text/html'},
+  }));
+  f.deps.request = (...args) => args[2] ? transport(...args) : request(...args);
+  await assert.rejects(f.renew(), err => err.status === 429 && err.retryAfter === 90);
+  f.restart();
+  const pending = await f.service.state(f.scope, false);
+  assert.equal(pending.pending, true);
+  assert.equal(pending.retryAfter, f.state.now + 90000);
+  await assert.rejects(f.service.prepare(f.scope), {code: 'MARKET_RATE_LIMIT'});
+  f.state.now += 90001; f.deps.request = request;
+  await f.renew();
+  assert.equal(f.state.signs, 1);
+});
+test('HTTP errors retain status for empty, HTML and null JSON bodies', async () => {
+  const {Response} = require('node-fetch');
+  for (const body of ['', '<title>Not Found</title>', 'null']) {
+    const transport = createMarketTransport(async () => new Response(body, {status: 404}));
+    await assert.rejects(transport({host: 'market.example'}, '/proof'), err => err.status === 404);
+  }
+});
 
 test('chain verification fails closed on missing sync metadata and a spent coin', async () => {
   const {validateRenewalChain} = require('../../app/background/shakedex/renewalChain');

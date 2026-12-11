@@ -12,6 +12,8 @@ separate local proof metadata. Opening the page reconciles existing listings;
 recent observations are cached for one minute. Refresh is always available.
 Unknown, failed and stale lookups retain a clearly labeled last-known date.
 Expired visibility is distinct from a spent lock or expired registration.
+An open row ages its observation after five minutes and updates expiry/retry
+deadlines locally; these clock updates never issue requests or renew a listing.
 
 **Renew on market** fetches the current proof, validates its name, network,
 outpoint and public key against the local listing, checks the confirmed unspent
@@ -51,6 +53,8 @@ not establish current market visibility.
 - Conflicting expiry/price requires another review. Terminal/rejected requests
   are discarded; ambiguous service/storage failures retain recovery state.
   HTTP 429 preserves the request and enforces Retry-After (one hour fallback).
+  HTTP errors retain their status and retry metadata even for HTML/empty bodies
+  from a rate limiter or proxy.
 - The transport uses the captured HTTPS origin, rejects redirects, caps response
   size, times out after 20 seconds and limits concurrent requests to four.
 - A success acknowledgment is saved under the original scope even if the user
@@ -71,8 +75,9 @@ bypass server reconciliation to revive it.
 ## Verification
 
 Run the ordinary product, service and harness suites with `npm test`. Focused
-backend tests are also available through `npm run test:market-renewal`. UI tests
-are included in `unit.js`. Maintained English, Chinese, Russian and Thai strings
+backend and mounted freshness/retry UI tests are also available through
+`npm run test:market-renewal`. Other UI tests are included in `unit.js`.
+Maintained English, Chinese, Russian and Thai strings
 include matching placeholders and protocol wording.
 
 The opt-in integration runs real in-memory HSD regtest transactions against the

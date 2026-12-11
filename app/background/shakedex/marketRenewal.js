@@ -204,9 +204,14 @@ function createMarketTransport(fetchImpl, timeout = 20000, assertCurrent = async
         headers: body ? {'Content-Type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
       let json;
       try { json = await response.json(); }
-      catch (_) { throw failure('MARKET_UNAVAILABLE', 'The market returned an unreadable response. Refresh before retrying.'); }
+      catch (err) {
+        if (err.name === 'AbortError') throw err;
+        // Proxies and Flask's rate limiter can return HTML or an empty body.
+        // HTTP status and Retry-After still govern rejection/retry handling.
+        if (response.ok) throw failure('MARKET_UNAVAILABLE', 'The market returned an unreadable response. Refresh before retrying.');
+      }
       if (!response.ok) {
-        const message = typeof json.error === 'string' ? json.error : json.error?.message;
+        const message = typeof json?.error === 'string' ? json.error : json?.error?.message;
         const err = failure('MARKET_HTTP', message || `Market request failed (HTTP ${response.status}).`);
         err.status = response.status;
         const retry = response.headers.get('retry-after');
