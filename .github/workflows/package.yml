@@ -60,7 +60,7 @@ jobs:
 
       - name: Install Linux dependencies
         if: startsWith(matrix.platform.runner, 'ubuntu')
-        run: sudo apt update && sudo apt install libudev-dev libusb-1.0-0-dev -y
+        run: sudo apt update && sudo apt install libudev-dev libusb-1.0-0-dev xvfb -y
 
       - name: Install npm packages
         run: npm ci
@@ -141,6 +141,14 @@ jobs:
         run: |
           app_path="release/${{ matrix.platform.app_dir }}/Bob LearnHNS.app"
           node scripts/smoke-packaged-macos.js "${app_path}" existing-p2p-spv
+
+      - name: Smoke test packaged Windows application
+        if: startsWith(matrix.platform.runner, 'windows')
+        run: node scripts/smoke-packaged-desktop.cjs "release/win-unpacked/Bob LearnHNS.exe"
+
+      - name: Smoke test packaged Linux application
+        if: startsWith(matrix.platform.runner, 'ubuntu')
+        run: xvfb-run -a node scripts/smoke-packaged-desktop.cjs release/linux-unpacked/bob-wallet
 
       - name: Generate checksums
         shell: bash

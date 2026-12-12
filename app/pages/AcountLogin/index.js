@@ -82,6 +82,9 @@ export default class AccountLogin extends Component {
         this.props.history.push('/exchange');
       } else if (this.props.deeplinkParams && this.props.deeplinkParams.presignJSONString) {
         this.props.history.push('/exchange');
+      } else if (new URLSearchParams(this.props.location.search).get('next') === 'updates') {
+        // Consume the menu destination only after successful authentication.
+        this.props.history.replace('/settings/general');
       } else {
         this.props.history.push('/overview');
       }
