@@ -551,7 +551,7 @@ test('renderer startup reaches fake node and wallet IPC only with approved regte
   }
 });
 
-test('controlled scenarios are fixed, regtest-only, and contain no signing or broadcast capability', () => {
+test('controlled scenarios are fixed, regtest-only, and contain no general signing or broadcast capability', () => {
   assert.deepEqual(Object.keys(SCENARIO_DEFINITIONS).sort(), [
     'auction-retry',
     'basket-20-delayed',
@@ -561,6 +561,9 @@ test('controlled scenarios are fixed, regtest-only, and contain no signing or br
     'basket-reconcile-wrong',
     'basket-scope-mismatch',
     'basket-wallet-switch',
+    'market-renewal',
+    'market-renewal-reconcile',
+    'market-renewal-retry',
     'multiwallet',
     'owned-name-sell',
     'register-ambiguous',
@@ -582,6 +585,24 @@ test('controlled scenarios are fixed, regtest-only, and contain no signing or br
   }
   assert.equal(BASKET_NAMES.length, 20);
   assert.equal(new Set(BASKET_NAMES).size, 20);
+});
+
+test('automated desktop renewal is limited to the fixed disposable market scenarios', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bob-market-acceptance-config-'));
+  const {manifest, manifestPath} = acceptanceManifest(root);
+  const environment = {BOB_PACKAGED_ACCEPTANCE_TEST: 'true', BOB_ACCEPTANCE_USER_DATA: manifest.userData,
+    BOB_ACCEPTANCE_MANIFEST: manifestPath, BOB_ACCEPTANCE_TOKEN: manifest.activationToken};
+  try {
+    manifest.marketAutomation = true;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    assert.throws(() => loadAcceptanceConfig(environment, {appDataPath: root}), /fixed market-renewal scenario/);
+    manifest.scenario = 'market-renewal';
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    assert.equal(loadAcceptanceConfig(environment, {appDataPath: root}).marketAutomation, true);
+    manifest.marketAutomation = 'true';
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    assert.throws(() => loadAcceptanceConfig(environment, {appDataPath: root}), /fixed market-renewal scenario/);
+  } finally {fs.rmSync(root, {recursive: true, force: true});}
 });
 
 test('generated restore history is deterministic and contains no recovery material', () => {

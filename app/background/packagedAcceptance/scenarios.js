@@ -9,6 +9,9 @@ const BASKET_NAMES = Object.freeze([
 
 const SCENARIO_DEFINITIONS = Object.freeze({
   multiwallet: Object.freeze({nodeMode: 'spv', fixtureType: 'multiwallet'}),
+  'market-renewal': Object.freeze({nodeMode: 'spv', fixtureType: 'market-renewal', marketMode: 'success'}),
+  'market-renewal-retry': Object.freeze({nodeMode: 'spv', fixtureType: 'market-renewal', marketMode: 'retry'}),
+  'market-renewal-reconcile': Object.freeze({nodeMode: 'spv', fixtureType: 'market-renewal', marketMode: 'reconcile'}),
   'restore-spv': Object.freeze({nodeMode: 'spv', fixtureType: 'restore-history'}),
   'restore-full': Object.freeze({nodeMode: 'full', fixtureType: 'restore-history'}),
   'restore-overlap': Object.freeze({nodeMode: 'spv', fixtureType: 'restore-history'}),
@@ -68,6 +71,9 @@ function buildControlledScenarioPlan(scenario) {
       ? 'source-product-path'
       : 'source-plan-only',
   };
+  if (definition.fixtureType === 'market-renewal') return {...base, marketMode: definition.marketMode,
+    evidenceClass: 'source-product-path', fixtureRenewalSigning: true,
+    serviceBoundary: 'generated-regtest-lock-and-loopback-market-only'};
   if (definition.fixtureType.startsWith('register-')) {
     return {...base, registrationNames: Array.from({length: 38}, (_, i) => `fixture-register-${String(i + 1).padStart(2, '0')}`),
       serviceBoundary: 'inert-construction-signing-and-transport', journal: 'real-RegisterAllJournal'};

@@ -27,6 +27,7 @@ function createProductRuntime(config, db) {
   });
   let restoreEvidence = null;
   let restoreInitialization = null;
+  let market = null;
   let queue = Promise.resolve();
   const serialized = callback => {
     const result = queue.then(callback);
@@ -241,13 +242,21 @@ function createProductRuntime(config, db) {
       }
       return restoreInitialization;
     },
+    async initializeMarket(services) {
+      if (plan.fixtureType !== 'market-renewal' || market) reject('non-market or repeated market initialization');
+      market = await require('./marketRuntime').createMarketAcceptanceRuntime(config, services);
+      services.ipc.defaultServer.withService('Shakedex', market.methods);
+      return market.describe();
+    },
+    get marketRuntime() { return market; },
     async describe() {
       await queue;
       await load();
       return {plan, walletId: state.selectedWallet || 'acceptance-primary', state: {...state},
         backendSelectionGeneration: walletService?.walletSelectionGeneration ?? null,
         registration: registration ? await registration.describe() : null,
-        restoreEvidence, listings: FIXED_LISTINGS, packagedStatus: 'NOT TESTED'};
+        restoreEvidence, market: market ? await market.describe() : null,
+        listings: FIXED_LISTINGS, packagedStatus: 'NOT TESTED'};
     },
   };
 }

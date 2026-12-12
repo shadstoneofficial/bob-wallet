@@ -796,7 +796,7 @@ export const submitToShakedex = (auction) => async dispatch => {
   try {
     const json = await shakedex.listAuction(auction);
     if (json.error) {
-      const err = new Error(json.error.message || 'The Shakedex channel rejected this listing proof.');
+      const err = new Error(typeof json.error === 'string' ? json.error : json.error.message || 'The Shakedex channel rejected this listing proof.');
       err.wasShown = true;
       dispatch(showError(err.message));
       throw err;
@@ -810,7 +810,13 @@ export const submitToShakedex = (auction) => async dispatch => {
     }
 
     await dispatch(getExchangeListings());
-    dispatch(showSuccess(`${auction.name}/ is now listed on the Shakedex channel.`));
+    if (json.marketRefreshRequired) {
+      dispatch(showSuccess(`${auction.name}/ was accepted by the market, but Bob could not save or refresh its market state. Use Refresh market to confirm the expiry.`));
+    } else if (json.expiryChangeIgnored || json.renewalRequired) {
+      dispatch(showSuccess(`${auction.name}/ was accepted, but the market retained its existing expiry. Use Renew on market to extend it.`));
+    } else {
+      dispatch(showSuccess(`${auction.name}/ is now listed on the Shakedex channel.`));
+    }
     return json;
   } catch (e) {
     console.error(e);

@@ -50,6 +50,9 @@ import ShakedexDeprecated from '../../components/ShakedexDeprecated/index.js';
 import SpinnerSVG from '../../assets/images/brick-loader.svg';
 import ConfirmFeeModal from './ConfirmFeeModal.js';
 import MiniModal from '../../components/Modal/MiniModal.js';
+import MarketListing from './MarketListing';
+import downloadJSON from '../../utils/downloadJSON';
+import {waitForPassphrase} from '../../ducks/walletActions';
 import {I18nContext} from "../../utils/i18n";
 import { Auction } from 'shakedex/src/auction.js';
 import {
@@ -585,7 +588,7 @@ export class Exchange extends Component {
         && succeededNameSet.has(listing.nameLock.name)
         && listing.status === LISTING_STATUS.ACTIVE
         && listing.auction
-        && !listing.marketSubmission
+        && !this.isSubmittedToCurrentMarket(listing)
       ));
 
     this.setState({
@@ -949,17 +952,7 @@ export class Exchange extends Component {
     }
   };
 
-  downloadJSON = (filename, content) => {
-    const blob = new Blob([`${content}\r\n`], {type: 'application/json;charset=utf-8'});
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', filename);
-    document.body.appendChild(link); // Required for FF
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  };
+  downloadJSON = downloadJSON;
 
   openPrivateSaleModal = (listing) => {
     this.setState({
@@ -1326,6 +1319,11 @@ export class Exchange extends Component {
     );
   }
 
+  isSubmittedToCurrentMarket(listing) {
+    return listing?.marketSubmission?.host === this.state.marketChannelHost
+      && listing?.marketSubmission?.network === this.props.network;
+  }
+
   renderListingStatus(status, listing = {}) {
     let statusText = status;
     const {t} = this.context;
@@ -1340,8 +1338,8 @@ export class Exchange extends Component {
     }
 
     if (status === LISTING_STATUS.ACTIVE) {
-      statusText = listing.marketSubmission
-        ? t('listedOnShakedex')
+      statusText = this.isSubmittedToCurrentMarket(listing)
+        ? t('submitted')
         : t('proofReady');
     }
 
@@ -2083,7 +2081,7 @@ export class Exchange extends Component {
     const hasLastBidReleased = now > lockTime * 1000;
     const isBulkGenerating = this.state.bulkGeneratingNames.includes(l.nameLock.name);
     const isPreparingSubmit = this.state.preparingSubmitNames.includes(l.nameLock.name);
-    const expiryLabel = getAuctionExpiryLabel(l.auction, this.context.t);
+    const expiryLabel = l.auction?.expiresAt ? getAuctionExpiryLabel(l.auction, this.context.t) : this.context.t('unknown');
     const isSold = l.status === LISTING_STATUS.SOLD;
     const {t} = this.context;
 
@@ -2123,11 +2121,21 @@ export class Exchange extends Component {
             title={isSold
               ? t('soldListingNoExpiryHelp')
               : l.auction
-                ? t('listingBuyableUntilDetail', expiryLabel)
+                ? t('localProofExpiryHelp')
                 : t('listingGenerateForLength')}
           >
-            {isSold ? t('notApplicable') : expiryLabel}
+            {isSold ? t('notApplicable') : t('localProofExpiry', expiryLabel)}
           </span>
+          {l.auction && !isSold && <MarketListing
+            reference={{walletId: this.props.walletId, network: this.props.network,
+              host: this.state.marketChannelHost, name: l.auction.name,
+              transferTxHash: l.nameLock.transferTxHash, lockingTxHash: l.auction.lockingTxHash,
+              lockingOutputIdx: l.auction.lockingOutputIdx, publicKey: l.auction.publicKey}}
+            revision={l.marketSubmission?.submittedAt}
+            canRenew={l.status === LISTING_STATUS.ACTIVE && !this.props.walletWatchOnly}
+            api={shakedex} authorize={this.props.authorizeMarketRenewal}
+            download={(name, content) => this.downloadJSON(name, content)}
+          />}
         </TableItem>
         <TableItem className="exchange-table__actions-cell">
           {isPreparingSubmit && (
@@ -2261,7 +2269,7 @@ export class Exchange extends Component {
                 {t('createPrivateSaleProofAction')}
               </div>
               {this.renderPrivateProofActions(l)}
-              {this.props.network === 'main' && !l.marketSubmission && (
+              {this.props.network === 'main' && !this.isSubmittedToCurrentMarket(l) && (
                 l.deprecated ?
                   <div
                     className="bid-action__link"
@@ -2283,7 +2291,7 @@ export class Exchange extends Component {
                     {t('submit')}
                   </div>
               )}
-              {l.marketSubmission && (
+              {this.isSubmittedToCurrentMarket(l) && (
                 <div
                   className="bid-action__hint"
                   title={t('listedOnShakedexHelp')}
@@ -2525,6 +2533,7 @@ export default connect(
     launchExchangeAuctionsBulk: (listings) => dispatch(launchExchangeAuctionsBulk(listings)),
     createPrivateSaleProof: (nameLock, params) => dispatch(createPrivateSaleProof(nameLock, params)),
     submitToShakedex: (auction) => dispatch(submitToShakedex(auction)),
+    authorizeMarketRenewal: () => dispatch(waitForPassphrase()),
     showError: (errorMessage) => dispatch(showError(errorMessage)),
     showSuccess: (message) => dispatch(showSuccess(message)),
     clearDeeplinkParams: () => dispatch(clearDeeplinkParams()),
