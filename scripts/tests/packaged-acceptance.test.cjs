@@ -15,6 +15,40 @@ const {
   runChild,
   validateSmokeResult,
 } = require('../lib/packaged-smoke-runner.cjs');
+const {createSmokeLifecycle} = require('../../app/background/packagedAcceptance/smokeLifecycle');
+
+test('smoke waits for each reopened renderer backend and drains admitted work before teardown', async () => {
+  const lifecycle = createSmokeLifecycle();
+  const start = lifecycle.track('node', async () => 'started');
+  const ready = lifecycle.track('wallet', async () => 'regtest');
+  await start();
+  assert.equal(lifecycle.startupCompleted(1), false);
+  await ready();
+  assert.equal(lifecycle.startupCompleted(1), true);
+  assert.equal(lifecycle.startupCompleted(2), false, 'HTML reopen alone is not backend readiness');
+  const release = lifecycle.enter();
+  let finish;
+  const delayed = lifecycle.track('node', () => new Promise(resolve => { finish = resolve; }))();
+  await ready();
+  assert.equal(lifecycle.startupCompleted(2), false, 'waits for pending Node.start');
+  finish();
+  await delayed;
+  assert.equal(lifecycle.startupCompleted(2), true);
+  lifecycle.close();
+  assert.equal(lifecycle.isDrained(), false, 'teardown cannot close a database used by admitted IPC');
+  assert.throws(() => lifecycle.enter(), {code: 'UPDATE_CLOSING'});
+  release();
+  release();
+  assert.equal(lifecycle.isDrained(), true, 'release is idempotent');
+});
+
+test('failed smoke backend startup cannot count as successful renderer readiness', async () => {
+  const lifecycle = createSmokeLifecycle();
+  await lifecycle.track('node', async () => {})();
+  await assert.rejects(lifecycle.track('wallet', async () => { throw new Error('Database is closed.'); })(), /Database is closed/);
+  assert.equal(lifecycle.startupCompleted(1), false);
+  assert.equal(lifecycle.isDrained(), false, 'admission must be closed before teardown');
+});
 const {
   assertAcceptanceHsdDirectory,
   constrainHsdOptions,

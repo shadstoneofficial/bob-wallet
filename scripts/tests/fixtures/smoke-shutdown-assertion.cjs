@@ -9,6 +9,8 @@ const report = {
   dockReopenCreatedWindow: true,
   dockReopenLoaded: true,
   secondRendererProcessStarted: true,
+  firstBackendReady: true,
+  secondBackendReady: true,
   unhandledStartupRejection: false,
   existingP2PSpvFixture: true,
   localTransactionClientAbsent: true,

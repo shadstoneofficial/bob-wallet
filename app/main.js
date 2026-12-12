@@ -240,10 +240,16 @@ if (isPrimaryInstance) {
     let shutdownCompleted = false;
     try {
       await withTimeout((async () => {
+        // Prevent renderer startup/polling from racing backend teardown. The
+        // updater has its own admission gate; smoke mode does not start it.
+        services.smokeLifecycle.close();
+        if (!await waitForSmokeCondition(() => services.smokeLifecycle.isDrained(), 10000)) {
+          throw new Error('Packaged smoke IPC did not drain before shutdown.');
+        }
+        services.ipc.defaultServer?.stop();
         await services.shakedex.closeDB();
         await services.node.service.stop();
         await services.db.close();
-        services.ipc.defaultServer?.stop();
       })(), 20000, 'Packaged test shutdown');
       await new Promise(resolve => setTimeout(resolve, 500));
       shutdownCompleted = true;
@@ -263,6 +269,8 @@ if (isPrimaryInstance) {
     packagedErrorMonitor.setPhase('running');
     const firstReady = await runtimeModules.waitForMainWindowReady(0, 60000);
     const firstRendererPid = firstReady.window.webContents.getOSProcessId();
+    const firstBackendReady = await waitForSmokeCondition(() => services.smokeLifecycle.startupCompleted(1));
+    if (!firstBackendReady) throw new Error('First smoke renderer backend startup did not complete.');
     const expectsExistingP2PSpv = packagedSmokeProfile === 'existing-p2p-spv';
     const nodeService = services.node.service;
     const localNodeStarted = !expectsExistingP2PSpv || await waitForSmokeCondition(() => (
@@ -279,6 +287,8 @@ if (isPrimaryInstance) {
 
     const secondWindow = runtimeModules.showMainWindow();
     const secondReady = await runtimeModules.waitForMainWindowReady(firstReady.generation, 60000);
+    const secondBackendReady = await waitForSmokeCondition(() => services.smokeLifecycle.startupCompleted(2));
+    if (!secondBackendReady) throw new Error('Reopened smoke renderer backend startup did not complete.');
     const report = {
       ok: true,
       mainWindowCreated: Boolean(firstWindow),
@@ -288,10 +298,15 @@ if (isPrimaryInstance) {
       dockReopenCreatedWindow: secondWindow !== firstWindow,
       dockReopenLoaded: secondReady.generation > firstReady.generation,
       secondRendererProcessStarted: secondReady.window.webContents.getOSProcessId() > 0,
+      firstBackendReady,
+      secondBackendReady,
       unhandledStartupRejection: false,
       existingP2PSpvFixture: !expectsExistingP2PSpv || localNodeStarted,
       localTransactionClientAbsent: !expectsExistingP2PSpv || nodeService.transactionClient === null,
     };
+    const secondClosed = new Promise(resolve => secondWindow.once('closed', resolve));
+    secondWindow.close();
+    await secondClosed;
     await finishPackagedSmokeTest(report, services);
   }
 
@@ -345,6 +360,13 @@ if (isPrimaryInstance) {
     await services.ledger.start(server);
     await services.hnsInvestments.start(server);
     await services.shakedex.start(server);
+    if (isPackagedSmokeTest) {
+      const {createSmokeLifecycle} = require('./background/packagedAcceptance/smokeLifecycle');
+      services.smokeLifecycle = createSmokeLifecycle();
+      server.setAdmissionGate(services.smokeLifecycle);
+      server.withMethod('Node', 'start', services.smokeLifecycle.track('node', network => services.node.service.start(network)));
+      server.withMethod('Wallet', 'isReady', services.smokeLifecycle.track('wallet', () => services.wallet.service.isReady()));
+    }
     app.on('window-all-closed', () => {
       // Respect the macOS convention of having the application in memory even
       // after all windows have been closed
@@ -360,6 +382,36 @@ if (isPrimaryInstance) {
     });
 
     let didFireQuitHandlers = false;
+    let updateShutdown = false;
+    const finishUpdateShutdown = require('./background/updates/shutdown').createShutdownSequence([
+      () => services.shakedex.closeDB(),
+      () => services.node.service.stop(),
+      () => services.db.close(),
+      () => { didFireQuitHandlers = true; },
+    ]);
+    let updatesController;
+    if (!isPackagedTestMode) {
+      updatesController = require('./background/updates/service').start(server, {
+        app, testMode: false, wallet: services.wallet.service,
+        onInstallFailure: () => {
+          // Native quitAndInstall closes windows before asynchronous native work
+          // finishes. A new renderer cannot log into an already closed wallet.
+          const window = mainWindowModule.getMainWindow();
+          if (window && !window.isDestroyed()) {
+            menuBuilder.openUpdates().catch(() => console.error('Update recovery navigation failed.'));
+          } else {
+            dialog.showMessageBox({type: 'error', title: 'Bob update could not complete',
+              message: 'The wallet is closed. Close Bob and reopen it before continuing.',
+              buttons: ['Close Bob'], noLink: true,
+            }).then(() => updatesController.close()).catch(() => console.error('Update recovery close failed.'));
+          }
+        },
+        shutdown: async () => {
+          updateShutdown = true;
+          return finishUpdateShutdown();
+        },
+      });
+    }
 
     async function finishPackagedAcceptanceShutdown() {
       packagedErrorMonitor.setPhase('shutdown');
@@ -393,6 +445,7 @@ if (isPrimaryInstance) {
         return;
       }
       event.preventDefault();
+      if (updateShutdown) return;
       didFireQuitHandlers = true;
 
       if (isPackagedAcceptanceTest) {
@@ -435,7 +488,7 @@ if (isPrimaryInstance) {
       runtimeModules.sendDeeplinkToMainWindow(pendingStartupDeeplinks.shift());
     }
 
-    const menuBuilder = new runtimeModules.MenuBuilder();
+    const menuBuilder = new runtimeModules.MenuBuilder({checkUpdates: () => updatesController?.check()});
     menuBuilder.buildMenu();
 
     await runPackagedSmokeTest(firstWindow, services);
