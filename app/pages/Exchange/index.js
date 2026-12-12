@@ -51,6 +51,7 @@ import SpinnerSVG from '../../assets/images/brick-loader.svg';
 import ConfirmFeeModal from './ConfirmFeeModal.js';
 import MiniModal from '../../components/Modal/MiniModal.js';
 import MarketListing from './MarketListing';
+import PendingPublication from './PendingPublication';
 import downloadJSON from '../../utils/downloadJSON';
 import {waitForPassphrase} from '../../ducks/walletActions';
 import {I18nContext} from "../../utils/i18n";
@@ -2105,7 +2106,15 @@ export class Exchange extends Component {
             : null
           }
         </TableItem>
-        <TableItem>{this.renderListingStatus(l.status, l)}</TableItem>
+        <TableItem>
+          {this.renderListingStatus(l.status, l)}
+          {!l.finalizeLock && !l.auction && !l.nameLockCancel && !l.cancelFinalize && !isSold &&
+            <PendingPublication
+              reference={{walletId: this.props.walletId, network: this.props.network,
+                host: this.state.marketChannelHost, name: l.nameLock.name, transferTxHash: l.nameLock.transferTxHash}}
+              api={shakedex} canPublish={!this.props.walletWatchOnly}
+            />}
+        </TableItem>
         <TableItem>{listingMode === 'fixed' ? t('buyNow') : t('reverseAuction')}</TableItem>
         <TableItem>
           {listingMode === 'fixed'
