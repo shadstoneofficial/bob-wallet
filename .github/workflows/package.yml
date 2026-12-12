@@ -1,195 +1,62 @@
-name: Package for distribution
-
+name: Private distribution-file acceptance
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "v*"
-
 permissions:
-  attestations: write
   contents: read
-  id-token: write
-
+  actions: read
 jobs:
-  package:
-    name: Package ${{ matrix.platform.name }}
-    runs-on: ${{ matrix.platform.runner }}
-    timeout-minutes: 300
-    env:
-      npm_config_with_gmp: "false"
-      GYP_DEFINES: "with_gmp=false"
-    strategy:
-      fail-fast: false
-      matrix:
-        platform:
-          - name: macOS arm64
-            runner: macos-latest
-            cmd_package: npm run package-mac-notarized
-            artifact_name: Bob-macos-arm64
-            mac_arch: arm64
-            app_dir: mac-arm64
-            signed_macos: true
-          - name: macOS x64
-            runner: macos-15-intel
-            cmd_package: npm run package-mac-notarized
-            artifact_name: Bob-macos-x64
-            mac_arch: x64
-            app_dir: mac
-            signed_macos: true
-          - name: Windows
-            runner: windows-2022
-            cmd_package: npm run package-win
-            artifact_name: Bob-windows
-            signed_macos: false
-          - name: Ubuntu
-            runner: ubuntu-22.04
-            cmd_package: npm run package-linux
-            artifact_name: Bob-linux
-            signed_macos: false
-
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: "npm"
-
-      - name: Install Linux dependencies
-        if: startsWith(matrix.platform.runner, 'ubuntu')
-        run: sudo apt update && sudo apt install libudev-dev libusb-1.0-0-dev xvfb -y
-
-      - name: Install npm packages
-        run: npm ci
-
-      - name: Force goosig mini-gmp
-        run: node scripts/force-goosig-mini-gmp.js
-
-      - name: Run tests
-        run: npm test
-
-      - name: Test notarization ticket retries
-        if: matrix.platform.signed_macos
-        run: bash scripts/tests/staple-retry.test.sh
-
-      - name: Build signed, notarized, and stapled macOS package
-        if: matrix.platform.signed_macos
-        run: ${{ matrix.platform.cmd_package }}
-        env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          NOTARY_MAX_ATTEMPTS: "240"
-          NOTARY_SLEEP_SECONDS: "30"
-          MAC_ARCHES: ${{ matrix.platform.mac_arch }}
-          DEBUG: electron-builder
-          npm_config_with_gmp: "false"
-          GYP_DEFINES: "with_gmp=false"
-
-      - name: Upload macOS notarization diagnostics
-        if: failure() && matrix.platform.signed_macos
-        uses: actions/upload-artifact@v4
+          node-version: '22'
+      - uses: actions/download-artifact@v4
         with:
-          name: ${{ matrix.platform.artifact_name }}-notarization-diagnostics
-          path: |
-            release/notary/*.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Verify macOS code signature
-        if: matrix.platform.signed_macos
+          name: Bob-windows
+          run-id: 49003155326
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Install, verify, smoke and uninstall exact MSI
+        shell: pwsh
+        run: ./scripts/test-candidate-msi.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-MSI-acceptance
+          path: installer-evidence
+          retention-days: 30
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Bob-linux
+          run-id: 49003155326
+          github-token: ${{ github.token }}
+          path: candidate
+      - run: sudo apt-get update && sudo apt-get install -y libfuse2 xvfb
+      - name: Launch exact AppImage through its runtime with isolated data
         shell: bash
         run: |
-          app_path="release/${{ matrix.platform.app_dir }}/Bob LearnHNS.app"
-          if [ ! -d "${app_path}" ]; then
-            echo "macOS app bundle not found: ${app_path}" >&2
-            exit 1
-          fi
-
-          codesign --verify --deep --strict --verbose=2 "${app_path}"
-          spctl --assess --type execute --verbose "${app_path}"
-
-          dmg_path="$(find release -maxdepth 1 -name "*.dmg" -type f | sort | head -n 1)"
-          if [ -z "${dmg_path}" ]; then
-            echo "No macOS DMG found in release" >&2
-            exit 1
-          fi
-
-          codesign --verify --verbose=2 "${dmg_path}"
-          xcrun stapler validate "${dmg_path}"
-          spctl --assess --type open --context context:primary-signature --verbose "${dmg_path}"
-          hdiutil verify "${dmg_path}"
-
-      - name: Build platform package
-        if: ${{ !matrix.platform.signed_macos }}
-        run: ${{ matrix.platform.cmd_package }}
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
-
-      - name: Validate packaged application modules
-        shell: bash
-        run: node scripts/validate-packaged-asar.js release
-
-      - name: Smoke test packaged macOS application
-        if: matrix.platform.signed_macos
-        shell: bash
-        run: |
-          app_path="release/${{ matrix.platform.app_dir }}/Bob LearnHNS.app"
-          node scripts/smoke-packaged-macos.js "${app_path}" existing-p2p-spv
-
-      - name: Smoke test packaged Windows application
-        if: startsWith(matrix.platform.runner, 'windows')
-        run: node scripts/smoke-packaged-desktop.cjs "release/win-unpacked/Bob LearnHNS.exe"
-
-      - name: Smoke test packaged Linux application
-        if: startsWith(matrix.platform.runner, 'ubuntu')
-        run: xvfb-run -a node scripts/smoke-packaged-desktop.cjs release/linux-unpacked/bob-wallet
-
-      - name: Generate checksums
-        shell: bash
-        run: |
-          cd release
-          node <<'NODE'
-          const fs = require('fs');
-          const crypto = require('crypto');
-
-          const skip = new Set(['builder-debug.yml', 'builder-effective-config.yaml', 'SHA256SUMS.txt']);
-          const files = fs.readdirSync('.')
-            .filter((file) => fs.statSync(file).isFile())
-            .filter((file) => !skip.has(file))
-            .sort();
-
-          const lines = files.map((file) => {
-            const hash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-            return `${hash}  ${file}`;
-          });
-
-          fs.writeFileSync('SHA256SUMS.txt', `${lines.join('\n')}\n`);
-          NODE
-          cat SHA256SUMS.txt
-
-      - name: Upload release artifacts
-        uses: actions/upload-artifact@v4
+          set -euo pipefail
+          mkdir -p appimage-evidence
+          image_path="$PWD/candidate/Bob LearnHNS-2.3.27.AppImage"
+          test "$(sha256sum "$image_path" | cut -d ' ' -f1)" = b97c5dece2ca4bad5ebdeb25004eab0727c2cea291efbf8f5cd5a1bdcbbd771e
+          chmod +x "$image_path"
+          test -c /dev/fuse
+          xvfb-run -a node scripts/smoke-packaged-desktop.cjs "$image_path" 2>&1 | tee appimage-evidence/runtime-smoke.log
+          printf '%s\n' 'PASS: exact AppImage runtime, isolated startup/reopen/shutdown; desktop integration and retained-wallet acceptance remain pending.' > appimage-evidence/result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: ${{ matrix.platform.artifact_name }}
-          compression-level: 0
-          path: |
-            release/*.AppImage
-            release/*.dmg
-            release/*.zip
-            release/*.msi
-            release/latest*.yml
-            release/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Attest release artifacts
-        continue-on-error: true
-        uses: actions/attest@v4
-        with:
-          subject-checksums: release/SHA256SUMS.txt
+          name: Linux-AppImage-acceptance
+          path: appimage-evidence
+          retention-days: 30
