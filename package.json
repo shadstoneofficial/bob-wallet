@@ -1,6 +1,6 @@
 {
   "name": "bob-wallet",
-  "productName": "Bob LearnHNS",
+  "productName": "Bob LearnHNS Upgrade Test",
   "author": "Kyokan Group, Inc.",
   "version": "2.3.27",
   "description": "A Handshake wallet and auction manager.",
@@ -36,15 +36,14 @@
   },
   "main": "./dist/main.js",
   "build": {
-    "productName": "Bob LearnHNS",
-    "appId": "com.learnhns.Bob",
-    "extraResources": [{"from": "resources/manual-update.yml", "to": "manual-update.yml"}],
-    "protocols": {
-      "name": "bob-wallet",
-      "schemes": [
-        "bob-learnhns"
-      ]
-    },
+    "productName": "Bob LearnHNS Upgrade Test",
+    "appId": "com.learnhns.BobUpgradeTest20261213",
+    "extraResources": [
+      {
+        "from": "resources/manual-update.yml",
+        "to": "manual-update.yml"
+      }
+    ],
     "files": [
       "dist/",
       "package.json",
@@ -119,7 +118,9 @@
   "keywords": [],
   "homepage": "https://bobwallet.io/",
   "overrides": {
-    "electron-updater": {"js-yaml": "4.3.2"},
+    "electron-updater": {
+      "js-yaml": "4.3.2"
+    },
     "@babel/runtime": "7.26.10",
     "ajv@^6": "6.14.0",
     "bdb": "1.6.2",

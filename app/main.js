@@ -25,6 +25,7 @@ const DEEPLINK_PROTOCOLS = new Set(['bob:', 'bob-learnhns:']);
 const isPackagedSmokeTest = process.env.BOB_PACKAGED_SMOKE_TEST === 'true';
 const isPackagedAcceptanceTest = process.env.BOB_PACKAGED_ACCEPTANCE_TEST === 'true';
 const isPackagedTestMode = isPackagedSmokeTest || isPackagedAcceptanceTest;
+const isPrivateUpdaterFixture = true;
 const packagedSmokeProfile = process.env.BOB_SMOKE_PROFILE || '';
 let Sentry = null;
 let earlyStartupError = null;
@@ -50,6 +51,9 @@ try {
   packagedAcceptanceConfig = loadAcceptanceConfig(process.env, {
     appDataPath: app.getPath('appData'),
   });
+  if (!packagedAcceptanceConfig || packagedAcceptanceConfig.scenario !== 'multiwallet') {
+    throw new Error('Private updater fixture requires an isolated multiwallet packaged-acceptance manifest.');
+  }
   if (packagedAcceptanceConfig) {
     process.env.BOB_ACCEPTANCE_NODE_MODE = packagedAcceptanceConfig.nodeMode;
   }
@@ -75,19 +79,17 @@ if (packagedErrorMonitor) {
   };
 }
 
-if (isLearnHnsForkBuild) {
+if (isPrivateUpdaterFixture || isLearnHnsForkBuild) {
   process.env.BOB_LEARNHNS_FORK = 'true';
   process.env.BOB_LEARNHNS_TEST = 'true';
-  app.setName('Bob LearnHNS');
-  const smokeUserData = process.env.BOB_SMOKE_USER_DATA;
-  const isolatedUserData = isPackagedSmokeTest && smokeUserData && path.isAbsolute(smokeUserData)
-    ? smokeUserData
-    : packagedAcceptanceConfig?.userData;
-  app.setPath('userData', isolatedUserData || path.join(app.getPath('appData'), 'Bob LearnHNS'));
+  app.setName('Bob LearnHNS Upgrade Test');
+  const safeFallback = require('fs').mkdtempSync(
+    path.join(require('os').tmpdir(), 'bob-upgrade-test-unactivated-'));
+  app.setPath('userData', packagedAcceptanceConfig?.userData || safeFallback);
 }
 
 try {
-  if (!isPackagedTestMode) {
+  if (!isPrivateUpdaterFixture && !isPackagedTestMode) {
     Sentry = require('@sentry/electron/main');
     require('./sentry');
   }
@@ -113,7 +115,7 @@ function sendDeeplink(url) {
   else pendingStartupDeeplinks.push(url);
 }
 
-if (!isPackagedTestMode && isLearnHnsForkBuild) {
+if (!isPrivateUpdaterFixture && !isPackagedTestMode && isLearnHnsForkBuild) {
   if (process.env.NODE_ENV === 'development' && (process.platform === 'win32' || process.platform === 'linux')) {
     app.setAsDefaultProtocolClient('bob-learnhns', process.execPath, [
       path.resolve(path.join(app.getAppPath(), 'dist', 'main.js')),
@@ -125,15 +127,15 @@ if (!isPackagedTestMode && isLearnHnsForkBuild) {
   } else {
     app.setAsDefaultProtocolClient('bob-learnhns');
   }
-} else if (!isPackagedTestMode && process.env.NODE_ENV === 'development' && (process.platform === 'win32' || process.platform === 'linux')) {
+} else if (!isPrivateUpdaterFixture && !isPackagedTestMode && process.env.NODE_ENV === 'development' && (process.platform === 'win32' || process.platform === 'linux')) {
   app.setAsDefaultProtocolClient('bob', process.execPath, [
     path.resolve(path.join(app.getAppPath(), 'dist', 'main.js')),
   ]);
-} else if (!isPackagedTestMode && (process.platform === 'win32' || process.platform === 'linux')) {
+} else if (!isPrivateUpdaterFixture && !isPackagedTestMode && (process.platform === 'win32' || process.platform === 'linux')) {
   app.setAsDefaultProtocolClient('bob', process.execPath, [
     path.resolve(path.join(app.getAppPath(), 'main.js')),
   ]);
-} else if (!isPackagedTestMode) {
+} else if (!isPrivateUpdaterFixture && !isPackagedTestMode) {
   app.setAsDefaultProtocolClient('bob');
 }
 
@@ -192,6 +194,11 @@ if (isPrimaryInstance) {
         error: error.stack || error.message,
         backendErrors: packagedErrorMonitor?.snapshot() || [],
       });
+      app.exit(1);
+      return;
+    }
+
+    if (isPrivateUpdaterFixture) {
       app.exit(1);
       return;
     }
@@ -390,7 +397,9 @@ if (isPrimaryInstance) {
       () => { didFireQuitHandlers = true; },
     ]);
     let updatesController;
-    if (!isPackagedTestMode) {
+    // Private fixture only: retain authenticated regtest isolation while the
+    // unchanged updater exercises a loopback feed and native installation.
+    if (isPackagedAcceptanceTest && packagedAcceptanceConfig) {
       updatesController = require('./background/updates/service').start(server, {
         app, testMode: false, wallet: services.wallet.service,
         onInstallFailure: () => {
@@ -508,7 +517,7 @@ if (isPrimaryInstance) {
   app.on('ready', () => {
     startApplication()
       .then(() => {
-        if (!isPackagedTestMode) {
+        if (!isPrivateUpdaterFixture && !isPackagedTestMode) {
           process.removeListener('unhandledRejection', handleUnhandledStartupRejection);
         }
       })
