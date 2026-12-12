@@ -49,6 +49,20 @@ const {service: marketRenewal, resolveMarketScope, assertMarketScope} = createBo
   walletService, nodeService, getMarketApiHost, getMarketGeneration: () => marketSelectionGeneration,
   get, put, listingPrefix, decrypt,
 });
+const {createBobPendingPublication} = require('./bobPendingPublication');
+const pendingPublisher = createBobPendingPublication({
+  walletService, nodeService, getMarketApiHost, getMarketGeneration: () => marketSelectionGeneration,
+  get, put, putBatch, listingPrefix,
+  list: async prefix => {
+    const rows = [];
+    await iteratePrefix(prefix, (_, value) => rows.push(JSON.parse(value.toString('utf-8'))));
+    return rows;
+  },
+  disabled: process.env.BOB_PACKAGED_ACCEPTANCE_TEST === 'true' || process.env.BOB_PACKAGED_SMOKE_TEST === 'true',
+});
+
+export const getPendingPublication = ref => pendingPublisher.state(ref);
+export const retryPendingPublication = ref => pendingPublisher.retry(ref);
 
 export const getListingMarketState = (ref, refresh = true) => marketRenewal.state(ref, refresh);
 export const prepareMarketRenewal = ref => marketRenewal.prepare(ref);
@@ -162,6 +176,7 @@ export async function openDB() {
 
 export async function closeDB() {
   ensureDB();
+  await pendingPublisher.stop();
   await db.close();
   db = null;
 }
@@ -169,6 +184,15 @@ export async function closeDB() {
 export async function put(key, value) {
   ensureDB();
   return db.put(Buffer.from(key, 'utf-8'), Buffer.from(JSON.stringify(value), 'utf-8'));
+}
+
+async function putBatch(entries) {
+  ensureDB();
+  const batch = db.batch();
+  for (const [key, value] of entries) {
+    batch.put(Buffer.from(key, 'utf-8'), Buffer.from(JSON.stringify(value), 'utf-8'));
+  }
+  await batch.write();
 }
 
 export async function get(key) {
@@ -467,34 +491,6 @@ async function notifyMarketListingCancelled(name, cancelTxHash) {
   });
 }
 
-function getListingModeForMarket(params = {}) {
-  return params.mode === LISTING_MODES.REVERSE ? 'reverse-auction' : 'fixed-price';
-}
-
-function getExpectedPriceForMarket(params = {}) {
-  if (params.mode === LISTING_MODES.REVERSE) {
-    return Number.isFinite(params.startPrice) ? params.startPrice : null;
-  }
-
-  return Number.isFinite(params.price) ? params.price : null;
-}
-
-function getAddressString(address, networkName) {
-  if (!address) {
-    return null;
-  }
-
-  if (typeof address === 'string') {
-    return address;
-  }
-
-  if (typeof address.toString === 'function') {
-    return address.toString(networkName);
-  }
-
-  return null;
-}
-
 async function findTransferOutputIdx(transferTxHash, name) {
   try {
     const [{ info: { nameHash } }, transferTx] = await Promise.all([
@@ -516,36 +512,6 @@ async function findTransferOutputIdx(transferTxHash, name) {
   } catch (e) {
     return null;
   }
-}
-
-async function publishPendingListing(nameLock, params) {
-  const payload = {
-    name: nameLock.name,
-    network: nodeService.networkName,
-    transferTxHash: nameLock.transferTxHash,
-    transferOutputIdx: Number.isInteger(nameLock.transferOutputIdx)
-      ? nameLock.transferOutputIdx
-      : await findTransferOutputIdx(nameLock.transferTxHash, nameLock.name),
-    lockScriptAddr: getAddressString(nameLock.lockScriptAddr, nodeService.networkName),
-    listingMode: getListingModeForMarket(params),
-    expectedPrice: getExpectedPriceForMarket(params),
-    sellerNote: 'Pending Shakedex listing. Final proof will be uploaded after the transfer lock matures.',
-  };
-
-  const resp = await fetch(`${await getMarketApiBaseUrl()}/api/v2/pending-listings`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-  const json = await resp.json();
-
-  if (!resp.ok) {
-    throw new Error(json.error || 'The Shakedex channel could not publish the pending listing.');
-  }
-
-  return json;
 }
 
 async function saveMarketSubmission(auction, response, scope) {
@@ -893,15 +859,12 @@ const LISTING_MODES = {
 };
 
 export async function transferLock(name, params, password) {
+  const scope = await pendingPublisher.capture();
+  if (!scope) throw new Error('Select a wallet and wait for recovery to finish before listing.');
   const context = getContext(password);
+  await pendingPublisher.assertCurrent(scope);
   const nameLock = await transferNameLock(context, name);
   const {privateKey, ...nameLockJSON} = nameLock.toJSON();
-  if (!Number.isInteger(nameLockJSON.transferOutputIdx)) {
-    nameLockJSON.transferOutputIdx = await findTransferOutputIdx(
-      nameLockJSON.transferTxHash,
-      nameLockJSON.name,
-    );
-  }
   const out = {
     nameLock: {
       ...nameLockJSON,
@@ -909,24 +872,22 @@ export async function transferLock(name, params, password) {
     },
     params,
   };
-  try {
-    out.pendingListing = await publishPendingListing(nameLockJSON, params);
-  } catch (e) {
-    out.pendingListingError = e.message;
-    console.warn('Failed to publish pending Shakedex listing.', e);
-  }
-  await put(
-    `${listingPrefix()}/${nameLockJSON.name}/${nameLockJSON.transferTxHash}`,
-    out,
-  );
-  return out;
+  return pendingPublisher.saveTransfer(scope, out);
 }
 
 export async function transferCancel(nameLock, password) {
+  const scope = await pendingPublisher.capture();
+  if (!scope) throw new Error('Select a wallet and wait for recovery to finish.');
+  return pendingPublisher.exclusive(async () => {
+    await pendingPublisher.assertCurrent(scope);
+    return transferCancelLocked(nameLock, password, scope);
+  });
+}
+
+async function transferCancelLocked(nameLock, password, scope) {
   const context = getContext(password);
-  const existing = await get(
-    `${listingPrefix()}/${nameLock.name}/${nameLock.transferTxHash}`,
-  );
+  const key = `${listingPrefix(scope.walletId)}/${nameLock.name}/${nameLock.transferTxHash}`;
+  const existing = await get(key);
   const {
     tx: finalizeTx,
     coin: finalizeCoin,
@@ -937,6 +898,7 @@ export async function transferCancel(nameLock, password) {
     nodeService,
   );
 
+  await pendingPublisher.assertCurrent(scope);
   const cancelNameLock = await transferNameLockCancel(context, {
     ...nameLock,
     finalizeTxHash: finalizeTx.hash,
@@ -954,10 +916,7 @@ export async function transferCancel(nameLock, password) {
     },
   };
 
-  await put(
-    `${listingPrefix()}/${nameLock.name}/${nameLock.transferTxHash}`,
-    out,
-  );
+  await put(key, out);
 
   notifyMarketListingCancelled(nameLock.name, cancelLockJSON.transferTxHash);
 
@@ -1039,6 +998,15 @@ export async function restoreOneFill(fill) {
 }
 
 export async function finalizeLock(nameLock, password) {
+  const scope = await pendingPublisher.capture();
+  if (!scope) throw new Error('Select a wallet and wait for recovery to finish.');
+  return pendingPublisher.exclusive(async () => {
+    await pendingPublisher.assertCurrent(scope);
+    return finalizeLockLocked(nameLock, password, scope);
+  });
+}
+
+async function finalizeLockLocked(nameLock, password, scope) {
   const context = getContext(password);
   let finalizeLock;
   try {
@@ -1047,15 +1015,15 @@ export async function finalizeLock(nameLock, password) {
       privateKey: decrypt(nameLock.encryptedPrivateKey, password),
     });
   } catch (e) {
+    await pendingPublisher.assertCurrent(scope);
     if (!await nodeService.getSpvMode()) {
       throw e;
     }
     finalizeLock = await finalizeNameLockWithMarketFallback(context, nameLock, password);
   }
   const {privateKey, ...finalizeLockJSON} = finalizeLock.toJSON();
-  const existing = await get(
-    `${listingPrefix()}/${nameLock.name}/${nameLock.transferTxHash}`,
-  );
+  const key = `${listingPrefix(scope.walletId)}/${nameLock.name}/${nameLock.transferTxHash}`;
+  const existing = await get(key);
   const out = {
     ...existing,
     finalizeLock: {
@@ -1063,10 +1031,7 @@ export async function finalizeLock(nameLock, password) {
       encryptedPrivateKey: encrypt(privateKey, password),
     },
   };
-  await put(
-    `${listingPrefix()}/${nameLock.name}/${nameLock.transferTxHash}`,
-    out,
-  );
+  await put(key, out);
   return out;
 }
 
@@ -1417,6 +1382,8 @@ function getContext(passphrase = null) {
 
 const sName = 'Shakedex';
 const methods = {
+  getPendingPublication,
+  retryPendingPublication,
   getListingMarketState,
   prepareMarketRenewal,
   renewMarketListing,
@@ -1452,6 +1419,7 @@ const methods = {
 
 export async function start(server) {
   await openDB();
+  pendingPublisher.start();
   const {wrapBlockedMethods} = require('../packagedAcceptance/policy');
   server.withService(sName, wrapBlockedMethods(
     methods,
@@ -1466,6 +1434,7 @@ export async function start(server) {
       'createPrivateAuction',
       'listAuction',
       'renewMarketListing',
+      'retryPendingPublication',
       'setShakedexChannelHost',
       'resetShakedexChannelHost',
     ],
