@@ -1,6 +1,8 @@
 import { makeClient } from '../ipc/ipc.js';
 
 export const clientStub = ipcRendererInjector => makeClient(ipcRendererInjector, 'Shakedex', [
+  'getPendingPublication',
+  'retryPendingPublication',
   'fulfillSwap',
   'getFulfillments',
   'finalizeSwap',

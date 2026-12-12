@@ -889,3 +889,13 @@ body.bob-theme-dark {
     }
   }
 }
+.exchange-pending-publication {
+  margin-top: 0.5rem;
+  max-width: 22rem;
+  overflow-wrap: anywhere;
+
+  button {
+    display: block;
+    margin-top: 0.5rem;
+  }
+}
