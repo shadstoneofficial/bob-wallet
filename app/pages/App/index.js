@@ -405,7 +405,7 @@ const OPEN_ROUTES = [
   '/settings/connection/configure',
 ]
 
-const ProtectedRoute = (props) => {
+export const ProtectedRoute = (props) => {
   if (OPEN_ROUTES.includes(props.location.pathname)) {
     return <Route {...props} />;
   }
@@ -415,7 +415,10 @@ const ProtectedRoute = (props) => {
   }
 
   if (props.isLocked) {
-    return <Redirect to="/login" />;
+    // Hash history does not preserve location.state. Keep this explicit intent
+    // in the login URL, without accepting arbitrary post-login destinations.
+    return <Redirect to={props.location.pathname === '/settings/general'
+      ? '/login?next=updates' : '/login'} />;
   }
 
   return <Route {...props} />;

@@ -277,7 +277,7 @@ export default function showMainWindow() {
     // need to quit the entire app (i.e., including
     // the HSD window) once the main window is closed
     // on Windows
-    if (process.platform === 'win32') {
+    if (process.platform === 'win32' && process.env.BOB_PACKAGED_SMOKE_TEST !== 'true') {
       electron.app.quit();
     }
   });

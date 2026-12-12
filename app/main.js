@@ -370,7 +370,7 @@ if (isPrimaryInstance) {
     app.on('window-all-closed', () => {
       // Respect the macOS convention of having the application in memory even
       // after all windows have been closed
-      if (process.platform !== 'darwin') {
+      if (process.platform !== 'darwin' && !isPackagedSmokeTest) {
         app.quit();
       }
     });

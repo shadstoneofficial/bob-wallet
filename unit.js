@@ -102,5 +102,6 @@ require('./app/pages/Addons/tests/catalog.spec');
 require('./app/background/wallet/tests/localRescan.spec');
 require('./app/background/wallet/tests/recoveryAdmission.spec');
 require('./app/components/LanguagePicker/LanguagePicker.spec');
+require('./app/pages/AcountLogin/updateNavigation.spec');
 
 require('./app/pages/Exchange/tests/marketRenewal.spec');
