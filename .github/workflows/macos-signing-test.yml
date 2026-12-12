@@ -125,6 +125,8 @@ jobs:
           compression-level: 0
           path: |
             release/*.dmg
+            release/*.zip
+            release/latest*-mac.yml
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
