@@ -566,6 +566,7 @@ test('controlled scenarios are fixed, regtest-only, and contain no general signi
     'market-renewal-retry',
     'multiwallet',
     'owned-name-sell',
+    'pending-publication',
     'register-ambiguous',
     'register-cancel',
     'register-partial',

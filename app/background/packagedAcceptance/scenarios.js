@@ -8,6 +8,7 @@ const BASKET_NAMES = Object.freeze([
 ]);
 
 const SCENARIO_DEFINITIONS = Object.freeze({
+  'pending-publication': Object.freeze({nodeMode: 'spv', fixtureType: 'pending-publication'}),
   multiwallet: Object.freeze({nodeMode: 'spv', fixtureType: 'multiwallet'}),
   'market-renewal': Object.freeze({nodeMode: 'spv', fixtureType: 'market-renewal', marketMode: 'success'}),
   'market-renewal-retry': Object.freeze({nodeMode: 'spv', fixtureType: 'market-renewal', marketMode: 'retry'}),
