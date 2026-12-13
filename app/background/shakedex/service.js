@@ -50,7 +50,7 @@ const {service: marketRenewal, resolveMarketScope, assertMarketScope} = createBo
   get, put, listingPrefix, decrypt,
 });
 const {createBobPendingPublication} = require('./bobPendingPublication');
-const pendingPublisher = createBobPendingPublication({
+const pendingPublicationDependencies = {
   walletService, nodeService, getMarketApiHost, getMarketGeneration: () => marketSelectionGeneration,
   get, put, putBatch, listingPrefix,
   list: async prefix => {
@@ -59,7 +59,22 @@ const pendingPublisher = createBobPendingPublication({
     return rows;
   },
   disabled: process.env.BOB_PACKAGED_ACCEPTANCE_TEST === 'true' || process.env.BOB_PACKAGED_SMOKE_TEST === 'true',
-});
+};
+let pendingPublisher = createBobPendingPublication(pendingPublicationDependencies);
+let pendingAcceptanceInstalled = false;
+let pendingAcceptanceCleanup;
+// Internal bootstrap only: deliberately absent from the Shakedex IPC methods.
+export async function installPendingAcceptance(config, stateDB) {
+  if (pendingAcceptanceInstalled) throw new Error('Pending fixture already installed.');
+  const runtime = await require('../packagedAcceptance/pendingRuntime').createPendingAcceptanceRuntime(
+    config, {...pendingPublicationDependencies, appUserData: app.getPath('userData'), stateDB});
+  await pendingPublisher.stop();
+  pendingPublisher = runtime.publisher;
+  pendingAcceptanceInstalled = true;
+  pendingAcceptanceCleanup = runtime.close;
+  pendingPublisher.start();
+  return runtime;
+}
 
 export const getPendingPublication = ref => pendingPublisher.state(ref);
 export const retryPendingPublication = ref => pendingPublisher.retry(ref);
@@ -177,6 +192,7 @@ export async function openDB() {
 export async function closeDB() {
   ensureDB();
   await pendingPublisher.stop();
+  if (pendingAcceptanceCleanup) await pendingAcceptanceCleanup();
   await db.close();
   db = null;
 }

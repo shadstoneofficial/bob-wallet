@@ -158,7 +158,7 @@ function loadAcceptanceConfig(env, {appDataPath}) {
   }
   const scenarioDefinition = getScenarioDefinition(manifest.scenario);
   if (manifest.marketAutomation != null && (manifest.marketAutomation !== true
-      || scenarioDefinition.fixtureType !== 'market-renewal')) {
+      || !['market-renewal', 'pending-publication'].includes(scenarioDefinition.fixtureType))) {
     throw new Error('Desktop market automation requires a fixed market-renewal scenario.');
   }
   if (manifest.nodeMode !== scenarioDefinition.nodeMode) {
