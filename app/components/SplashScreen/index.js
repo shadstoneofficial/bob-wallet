@@ -1,4 +1,7 @@
 import React, { Component } from 'react';
+import {shell} from '../../renderer/electron';
+import {bobDocsBase} from '../../utils/docs';
+import {version} from '../../../package.json';
 import Proptype from 'prop-types';
 import BobLogo from '../../assets/images/bob-logo-circle.svg';
 import Spinner from '../../assets/images/brick-loader.svg';
@@ -15,6 +18,24 @@ import "./splash-screen.scss"
 const nodeClient = nClientStub(() => require('electron').ipcRenderer);
 const connClient = cClientStub(() => require('electron').ipcRenderer);
 
+function RollbackHelp() {
+  const {t, locale} = React.useContext(I18nContext);
+  const rollbackGuide = `${bobDocsBase(locale)}/spv-sync-and-rescan/#cannot-rollback`;
+  return (
+    <section className="splash-rollback" role="alert">
+      <h1>{t('splashRollbackTitle')}</h1>
+      <p>{t('splashRollbackReason')}</p>
+      <p>{t('splashRollbackNext')}</p>
+      <a href={rollbackGuide} onClick={event => {
+        event.preventDefault();
+        shell.openExternal(rollbackGuide);
+      }}>
+        {t('splashRollbackGuide')}
+      </a>
+      <small>Bob LearnHNS v{version} · WDB: Cannot rollback to the future.</small>
+    </section>
+  );
+}
 
 class SplashScreen extends Component {
   static propTypes = {
@@ -55,38 +76,43 @@ class SplashScreen extends Component {
     const {error} = this.props;
     const {t} = this.context;
 
-    const isRpcError = error === 'RPC:ECONNREFUSED';
-
     return (
       <div style={wrapperStyle}>
         <div style={logoWrapperStyle}>
           <div style={bobLogoStyle} />
         </div>
-        {
-          error
-            ?
-            <>
-              <div style={textStyles}>
-                {isRpcError ? t('splashRpcError') : error}
-              </div>
-              {isRpcError &&
-                <button
-                  className="switch-p2p-button"
-                  onClick={() => this.switchToP2P()}
-                >
-                  {t('splashSwitchToInternal')}
-                </button>
-              }
-            </>
-            : (
-              <React.Fragment>
-                <div style={spinnerStyle} />
-                <div style={textStyles}>{t('splashLoading')}</div>
-                { this.renderAlert(t) }
-              </React.Fragment>
-            )
-        }
+        {this.renderStatus(error, t)}
       </div>
+    );
+  }
+
+  renderStatus(error, t) {
+    if (!error) {
+      return (
+        <>
+          <div style={spinnerStyle} />
+          <div style={textStyles}>{t('splashLoading')}</div>
+          {this.renderAlert(t)}
+        </>
+      );
+    }
+
+    if (/^(?:Error: )?WDB: Cannot rollback to the future\.?$/.test(error)) {
+      return <RollbackHelp />;
+    }
+
+    const isRpcError = error === 'RPC:ECONNREFUSED';
+    return (
+      <>
+        <div style={textStyles}>
+          {isRpcError ? t('splashRpcError') : error}
+        </div>
+        {isRpcError &&
+          <button className="switch-p2p-button" onClick={() => this.switchToP2P()}>
+            {t('splashSwitchToInternal')}
+          </button>
+        }
+      </>
     );
   }
 
