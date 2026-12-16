@@ -4,14 +4,12 @@ import {I18nContext} from '../../utils/i18n';
 import {displayBalance} from '../../utils/balances';
 import {balanceReadiness} from '../../utils/balanceReadiness';
 import {shell} from '../../renderer/electron';
+import {bobDocsBase} from '../../utils/docs';
 import {getSafeExternalUrl} from '../../utils/urlPolicy';
 import AuctionSummaryStatus, {auctionSummaryTotal} from './AuctionSummaryStatus';
 
 export function balanceGuideUrl(locale) {
-  const prefix = new Map([
-    ['zh-CN', '/zh'], ['ru-RU', '/ru'], ['th-TH', '/th'],
-  ]).get(locale) || '';
-  return `https://bobwallet.org${prefix}/docs/wallet-balances/`;
+  return `${bobDocsBase(locale)}/wallet-balances/`;
 }
 
 export function balanceSnapshotReady(props) {
