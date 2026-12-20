@@ -1,6 +1,7 @@
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import c from 'classnames';
+import {I18nContext} from '../../../utils/i18n';
 import WizardHeader from '../../../components/WizardHeader';
 import './select-rescan-strategy.scss';
 
@@ -44,9 +45,11 @@ export default class SelectRescanStrategy extends Component {
     isLoading: false,
   };
 
+  static contextType = I18nContext;
+
   state = {
-    mode: YEAR,
-    year: getYearOptions()[0],
+    mode: FULL,
+    year: '',
     height: '',
   };
 
@@ -56,23 +59,21 @@ export default class SelectRescanStrategy extends Component {
     }
 
     if (this.state.mode === HEIGHT) {
-      return Math.max(0, parseInt(this.state.height, 10));
+      return Number(this.state.height);
     }
 
     return heightFromYear(this.state.year);
   }
 
   isValid() {
-    if (this.state.mode !== HEIGHT) {
-      return true;
-    }
-
-    const height = parseInt(this.state.height, 10);
-    return Number.isInteger(height) && height >= 0;
+    const {mode, year, height} = this.state;
+    if (mode === FULL) return true;
+    if (mode === YEAR) return getYearOptions().includes(year);
+    return mode === HEIGHT && /^\d+$/.test(height) && Number(height) <= 0xffffffff;
   }
 
   onSubmit = () => {
-    if (!this.isValid()) {
+    if (this.props.isLoading || !this.isValid()) {
       return;
     }
 
@@ -83,25 +84,18 @@ export default class SelectRescanStrategy extends Component {
     const selected = this.state.mode === mode;
 
     return (
-      <div
-        role="button"
-        tabIndex={0}
-        className={c('select-rescan-strategy__option', {
-          'select-rescan-strategy__option--selected': selected,
-        })}
-        onClick={() => this.setState({mode})}
-        onKeyDown={e => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            this.setState({mode});
-          }
-        }}
-      >
-        <span className="select-rescan-strategy__option-check" />
-        <span className="select-rescan-strategy__option-copy">
-          <span className="select-rescan-strategy__option-title">{title}</span>
-          <span className="select-rescan-strategy__option-body">{body}</span>
-          {children}
-        </span>
+      <div className={c('select-rescan-strategy__option', {
+        'select-rescan-strategy__option--selected': selected,
+      })}>
+        <label className="select-rescan-strategy__choice">
+          <input type="radio" name="scan-mode" value={mode} checked={selected}
+            onChange={() => this.setState({mode})} />
+          <span className="select-rescan-strategy__option-copy">
+            <span className="select-rescan-strategy__option-title">{title}</span>
+            <span className="select-rescan-strategy__option-body">{body}</span>
+          </span>
+        </label>
+        {selected && children}
       </div>
     );
   }
@@ -109,12 +103,12 @@ export default class SelectRescanStrategy extends Component {
   renderYearSelect() {
     return (
       <label className="select-rescan-strategy__field">
-        <span>I first used this wallet around</span>
+        <span>{this.context.t('recoveryYearLabel')}</span>
         <select
           value={this.state.year}
-          onClick={e => e.stopPropagation()}
-          onChange={e => this.setState({year: parseInt(e.target.value, 10)})}
+          onChange={e => this.setState({year: Number(e.target.value)})}
         >
+          <option value="" disabled>{this.context.t('recoveryYearPrompt')}</option>
           {getYearOptions().map(year => (
             <option key={year} value={year}>{year}</option>
           ))}
@@ -126,12 +120,11 @@ export default class SelectRescanStrategy extends Component {
   renderHeightInput() {
     return (
       <label className="select-rescan-strategy__field">
-        <span>Start from block height</span>
+        <span>{this.context.t('recoveryHeightLabel')}</span>
         <input
-          type="number"
-          min="0"
+          type="text"
+          inputMode="numeric"
           value={this.state.height}
-          onClick={e => e.stopPropagation()}
           onChange={e => this.setState({height: e.target.value})}
           placeholder="0"
         />
@@ -140,6 +133,7 @@ export default class SelectRescanStrategy extends Component {
   }
 
   render() {
+    const {t} = this.context;
     const {currentStep, totalSteps, onBack, onCancel, isLoading} = this.props;
 
     return (
@@ -152,29 +146,15 @@ export default class SelectRescanStrategy extends Component {
         />
         <div className="select-rescan-strategy__content">
           <div className="select-rescan-strategy__header-text">
-            Recover wallet history
+            {t('recoveryHistory')}
           </div>
           <div className="select-rescan-strategy__body-text">
-            Bob can restore faster if you remember roughly when you first used this wallet. Recovery runs in the background, so older HNS, names, and bids may appear as scanning continues.
+            {t('recoveryIntro')}
           </div>
           <div className="select-rescan-strategy__options">
-            {this.renderOption(
-              YEAR,
-              'Estimate from wallet age',
-              'Recommended. Choose a year and Bob will scan from safely before then.',
-              this.renderYearSelect()
-            )}
-            {this.renderOption(
-              FULL,
-              'Scan everything',
-              'Slowest but safest if you are not sure when this wallet was first used.'
-            )}
-            {this.renderOption(
-              HEIGHT,
-              'Advanced block height',
-              'Use this if you know the exact block height to start from.',
-              this.renderHeightInput()
-            )}
+            {this.renderOption(FULL, t('recoveryFull'), t('recoveryFullHint'))}
+            {this.renderOption(YEAR, t('recoveryYear'), t('recoveryYearHint'), this.renderYearSelect())}
+            {this.renderOption(HEIGHT, t('recoveryHeight'), t('recoveryHeightHint'), this.renderHeightInput())}
           </div>
         </div>
         <div className="select-rescan-strategy__footer">
@@ -183,7 +163,7 @@ export default class SelectRescanStrategy extends Component {
             onClick={this.onSubmit}
             disabled={isLoading || !this.isValid()}
           >
-            {isLoading ? 'Restoring...' : 'Restore Wallet'}
+            {isLoading ? t('recoveryBusy') : t('recoveryRestore')}
           </button>
         </div>
       </div>

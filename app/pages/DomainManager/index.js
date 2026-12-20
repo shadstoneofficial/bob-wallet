@@ -57,6 +57,8 @@ const SORT_DROPDOWN = [
 class DomainManager extends Component {
   static propTypes = {
     isFetching: PropTypes.bool.isRequired,
+    walletSync: PropTypes.bool,
+    namesError: PropTypes.bool,
     isLoadingShakedexListings: PropTypes.bool.isRequired,
     getExchangeListings: PropTypes.func.isRequired,
     getMyNames: PropTypes.func.isRequired,
@@ -81,6 +83,8 @@ class DomainManager extends Component {
   shouldComponentUpdate(nextProps, nextState) {
     return this.props.namesList.join('') !== nextProps.namesList.join('')
       || this.getShakedexListingsKey(this.props.shakedexListings) !== this.getShakedexListingsKey(nextProps.shakedexListings)
+      || this.props.walletSync !== nextProps.walletSync
+      || this.props.namesError !== nextProps.namesError
       || this.props.isFetching !== nextProps.isFetching
       || this.props.isLoadingShakedexListings !== nextProps.isLoadingShakedexListings
       || this.getShakedexListingsKey(this.state.cachedShakedexListings) !== this.getShakedexListingsKey(nextState.cachedShakedexListings)
@@ -109,6 +113,7 @@ class DomainManager extends Component {
   }
 
   componentDidUpdate(prevProps) {
+    if (prevProps.walletSync && !this.props.walletSync) this.props.getMyNames(true);
     if (prevProps.wid !== this.props.wid) {
       this.loadCachedShakedexListings();
     }
@@ -590,6 +595,16 @@ class DomainManager extends Component {
       );
     }
 
+    if (this.props.namesError) {
+      return (
+        <div className="domain-manager">
+          <div role="alert">
+            <p>{t('recoveryLookupFailed')}</p>
+            <button type="button" onClick={() => this.props.getMyNames()}>{t('retry')}</button>
+          </div>
+        </div>
+      );
+    }
     return this.renderList(namesList);
   }
 
@@ -641,6 +656,8 @@ export default withRouter(
     state => ({
       names: state.myDomains.names,
       isFetching: state.myDomains.isFetching,
+      namesError: Boolean(state.myDomains.errorMessage),
+      walletSync: state.wallet.walletSync,
       isLoadingShakedexListings: state.exchange.isLoadingListings,
       namesList: Object.keys(state.myDomains.names),
       shakedexListings: state.exchange.listings,
@@ -649,7 +666,7 @@ export default withRouter(
       wid: state.wallet.wid,
     }),
     dispatch => ({
-      getMyNames: () => dispatch(myDomainsActions.getMyNames()),
+      getMyNames: refresh => dispatch(myDomainsActions.getMyNames(refresh)),
       getExchangeListings: () => dispatch(getExchangeListings()),
       finalizeAll: () => dispatch(finalizeAll()),
       showSuccess: (message) => dispatch(showSuccess(message)),
