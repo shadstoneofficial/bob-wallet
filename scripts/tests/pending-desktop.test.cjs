@@ -6,6 +6,32 @@ const Address = require('hsd/lib/primitives/address');
 const {createLockScript} = require('shakedex/src/script');
 const {validatePendingFixture, createPendingAcceptanceRuntime} = require('../../app/background/packagedAcceptance/pendingRuntime');
 const {wrapAcceptanceDbMethods} = require('../../app/background/packagedAcceptance/policy');
+const {capturePendingFrame} = require('../../app/background/packagedAcceptance/pendingDesktopDriver');
+const {observedStatus} = require('../lib/pending-screenshots.cjs');
+
+test('desktop capture discards a stale first frame and fails when frames never settle', async () => {
+  const frames = ['waiting', 'retry', 'retry'];
+  const contents = {
+    invalidate() {},
+    executeJavaScript: async () => true,
+    capturePage: async () => ({isEmpty: () => false, toPNG: () => Buffer.from(frames.shift())}),
+  };
+  assert.equal((await capturePendingFrame(contents, 'retry')).toString(), 'retry');
+  frames.push('waiting', 'retry', 'waiting', 'retry', 'waiting');
+  await assert.rejects(capturePendingFrame(contents, 'retry'), /stable screenshot/);
+  contents.executeJavaScript = async () => false;
+  await assert.rejects(capturePendingFrame(contents, 'accepted'), /stable screenshot/);
+});
+
+test('visual check identifies the notice independently of filenames, including stale or ambiguous text', () => {
+  const en = require('../../locales/en.json');
+  const waiting = en.pendingNotice_waiting;
+  const retry = en.pendingNotice_retry.replace('retries are', 'retries\nare');
+  assert.deepEqual([waiting, waiting, retry].map(observedStatus), ['waiting', 'waiting', 'retry']);
+  assert.deepEqual([waiting, retry, en.pendingNotice_published].map(observedStatus), ['waiting', 'retry', 'accepted']);
+  assert.equal(observedStatus(''), 'unverified');
+  assert.equal(observedStatus(retry + ' ' + en.pendingNotice_published), 'unverified');
+});
 
 test('pending desktop admission rejects normal mode, wrong profile/network/wallet, public hosts and mismatched generated keys', () => {
   const before = process.env.BOB_PACKAGED_ACCEPTANCE_TEST;

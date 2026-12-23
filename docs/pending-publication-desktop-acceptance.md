@@ -1,5 +1,7 @@
 # Pending-publication desktop acceptance
 
+Use the matching app and runner from the same commit. The macOS runner needs Apple's Swift toolchain and Vision framework for local screenshot text recognition. Check `/usr/bin/swift --version` before starting. Keep the acceptance window visible and unminimized through all three launches.
+
 Run `NODE_BACKEND=js BOB_MARKET_SOURCE=<pinned-market-source> BOB_MARKET_PYTHON=<python3.12-venv>/bin/python npm run test:pending-desktop -- <signed-app-path>` on macOS. Node 22 and openssl are required. Install Bob source dependencies with `npm ci --ignore-scripts` and `npm rebuild bdb --ignore-scripts=false`; separately run `npm ci --ignore-scripts` in the Market source and install its Python requirements. Use Market commit `3fa581476dc7a9c17517ad7e0d52c7d310c0533c`.
 
 The runner creates a new disposable profile and a real in-memory HSD chain. A single synthetic TRANSFER is constructed/signed in that external chain fixture. The first app launch saves its generated listing and job through the production publisher's atomic persistence method; transaction construction itself is not a production Sell UI test.
@@ -10,4 +12,6 @@ The fixture uses loopback HTTPS with a generated trusted CA, bearer token and ex
 
 Evidence includes exact signed app provenance/hash, three state screenshots, durable listing preservation, zero prohibited wallet authorizations, one generated transfer, two identical POSTs, one Market row, no proof pinning, actual cooldown timestamps and clean shutdown reports. The app ASAR must remain unchanged. Private generated profiles/keys/logs stay local; share only reviewed reports/screenshots.
 
-This closes isolated Electron scheduler/database/IPC/status-component coverage. It does not certify mainnet/live Market, external storage, full Sell transaction construction, the complete Exchange table layout, or live updater installation. No release or deployment is part of running this test.
+The driver requests a repaint after each status change and waits for two consecutive matching frames. After shutdown, the runner independently reads the saved PNGs with Vision. Check `functionalPassed`, `visualSequencePassed` and the expected and observed states in `screenshots` in evidence.json. A stale, ambiguous or unreadable status fails visual acceptance even if the functional checks passed. Review the actual PNGs for clipping and layout as well. A filename alone cannot establish what was displayed.
+
+This test covers the isolated Electron scheduler, database, IPC and status component. It does not certify mainnet/live Market, external storage, full Sell transaction construction, the complete Exchange table layout, or live updater installation. No release or deployment is part of running this test.

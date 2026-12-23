@@ -9,6 +9,7 @@ const {initializeProfile} = require('./launch-packaged-acceptance-macos');
 const {sanitizeAcceptanceEnvironment} = require('../app/background/packagedAcceptance/policy');
 const {runChild, parseStructuredEvents} = require('./lib/packaged-smoke-runner.cjs');
 const {createPendingDesktopMarket} = require('./lib/pending-desktop-server.cjs');
+const {checkPendingScreenshots} = require('./lib/pending-screenshots.cjs');
 
 async function main() {
   assert(process.platform === 'darwin', 'macOS desktop required.');
@@ -69,11 +70,23 @@ async function main() {
         && server.syntheticTransfers === 1 && server.identicalRetries && server.replayed);
       assert(server.postTimes[1] - server.postTimes[0] >= 185000, 'Persisted host cooldown must survive restart.');
       evidence.cases.push({scenario, reports, server});
-      console.log(`Passed ${scenario}: ${server.posts} request(s), one pending row, no pins, original listing preserved.`);
+      console.log(`Functional checks passed for ${scenario}. Checking saved screenshots.`);
     } finally {await market.close();}
   }
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(asarPath)).digest('hex'), evidence.asarSHA256);
-  fs.writeFileSync(path.join(root, 'evidence.json'), JSON.stringify({...evidence, passed: true}, null, 2));
-  console.log(`Desktop acceptance passed: ${path.join(root, 'evidence.json')}`);
+  const report = path.join(root, 'evidence.json');
+  evidence.functionalPassed = true;
+  evidence.visualSequencePassed = false;
+  try {
+    Object.assign(evidence, checkPendingScreenshots(path.join(root, 'pending', 'user-data')));
+  } catch (error) {
+    evidence.visualError = 'Could not check PNG text. Verify macOS Vision, Swift and the three screenshot files.';
+    throw error;
+  } finally {
+    evidence.passed = evidence.functionalPassed && evidence.visualSequencePassed;
+    fs.writeFileSync(report, JSON.stringify(evidence, null, 2));
+  }
+  assert(evidence.visualSequencePassed, `Screenshot status mismatch. Review ${report}`);
+  console.log(`Desktop acceptance passed: ${report}`);
 }
 main().catch(error => {console.error(error.stack || error.message); process.exitCode = 1;});
