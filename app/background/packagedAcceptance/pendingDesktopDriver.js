@@ -47,9 +47,14 @@ async function runPendingDesktop({config, window, market, app}) {
     }
     const state = await market.describe();
     assert(state.creations === 1 && state.prohibitedWalletCalls === 0 && state.originalListingPreserved);
+    assert.strictEqual(state.manualRetryCalls, 0, 'Only the scheduler may retry publication.');
+    if (run === 3) {
+      assert(state.publication.status === 'published' && state.publication.attempts === 2,
+        'Acceptance must persist through the next scheduler tick.');
+    }
     assert(!await js("!!document.querySelector('input.login_password_input')"), 'No publisher unlock prompt.');
     writeJsonAtomic(reportPath, {ok: true, run, phase: run === 3 ? 'complete' : 'restart-required', evidence: state,
-      realTimers: true, manualRetryCalls: 0});
+      realTimers: true, manualRetryCalls: state.manualRetryCalls});
   } catch (error) {
     await capture('failure').catch(() => {});
     writeJsonAtomic(reportPath, {ok: false, run, error: error.message});

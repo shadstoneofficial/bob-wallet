@@ -4,7 +4,7 @@ process.env.NODE_BACKEND = 'js';
 const secp = require('bcrypto/lib/secp256k1');
 const Address = require('hsd/lib/primitives/address');
 const {createLockScript} = require('shakedex/src/script');
-const {validatePendingFixture} = require('../../app/background/packagedAcceptance/pendingRuntime');
+const {validatePendingFixture, createPendingAcceptanceRuntime} = require('../../app/background/packagedAcceptance/pendingRuntime');
 const {wrapAcceptanceDbMethods} = require('../../app/background/packagedAcceptance/policy');
 
 test('pending desktop admission rejects normal mode, wrong profile/network/wallet, public hosts and mismatched generated keys', () => {
@@ -45,4 +45,47 @@ test('renderer cannot reset the durable pending acceptance counters', async () =
   const db = wrapAcceptanceDbMethods({put: () => assert.fail(), del: () => assert.fail()}, true);
   await assert.rejects(db.put('acceptance-pending-publication-v1', {}), /blocked/);
   await assert.rejects(db.del('acceptance-pending-publication-v1'), /blocked/);
+});
+
+test('desktop evidence catches a listing lost after restart and a manual retry attempt', async t => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const userData = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pending-evidence-'));
+  const before = process.env.BOB_PACKAGED_ACCEPTANCE_TEST;
+  const key = secp.privateKeyGenerate();
+  t.after(() => {
+    key.fill(0);
+    fs.rmSync(userData, {recursive: true, force: true});
+    if (before === undefined) delete process.env.BOB_PACKAGED_ACCEPTANCE_TEST;
+    else process.env.BOB_PACKAGED_ACCEPTANCE_TEST = before;
+  });
+  process.env.BOB_PACKAGED_ACCEPTANCE_TEST = 'true';
+  const publicKey = secp.publicKeyCreate(key);
+  const nameLock = {name: 'fixture', transferTxHash: 'a'.repeat(64), transferOutputIdx: 0,
+    publicKey: publicKey.toString('hex'), lockScriptAddr: Address.fromScript(createLockScript(publicKey)).toString('regtest')};
+  fs.writeFileSync(path.join(userData, 'market-fixture.json'), JSON.stringify({
+    network: 'regtest', host: '127.0.0.1:12345', token: 'b'.repeat(64),
+    certificate: '-----BEGIN CERTIFICATE-----', privateKey: key.toString('hex'), nameLock,
+  }), {mode: 0o600});
+  const stored = {nameLock, params: {price: 10}};
+  const originalHash = require('node:crypto').createHash('sha256').update(JSON.stringify(stored)).digest('hex');
+  let listing = stored;
+  const runtime = await createPendingAcceptanceRuntime({
+    scenario: 'pending-publication', network: 'regtest', nodeMode: 'spv', transactionMode: 'disabled',
+    externalTransactionNetwork: false, userData,
+  }, {
+    appUserData: userData, listingPrefix: () => 'listings',
+    walletService: {name: 'acceptance-primary', client: {}, recoveryAdmission: {isBusy: () => false},
+      node: {wdb: {network: {type: 'regtest'}}}},
+    nodeService: {networkName: 'regtest', getSpvMode: async () => true},
+    stateDB: {get: async () => ({creations: 1, originalHash})},
+    get: async id => id.startsWith('listings/') ? listing : null,
+  });
+  t.after(() => runtime.close());
+  assert.equal((await runtime.describe()).originalListingPreserved, true);
+  listing = null;
+  assert.equal((await runtime.describe()).originalListingPreserved, false);
+  assert.equal((await runtime.describe()).manualRetryCalls, 0);
+  await assert.rejects(runtime.publisher.retry(null), /Invalid pending listing reference/);
+  assert.equal((await runtime.describe()).manualRetryCalls, 1);
 });

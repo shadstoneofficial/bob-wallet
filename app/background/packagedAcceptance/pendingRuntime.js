@@ -46,6 +46,7 @@ async function createPendingAcceptanceRuntime(config, deps) {
     `/api/v2/coin/${lock.transferTxHash}/${lock.transferOutputIdx}`, `/api/v2/tx/${lock.transferTxHash}/status`,
     '/api/v2/pending-listings']);
   let reads = 0;
+  let manualRetryCalls = 0;
   const observedWallet = new Proxy(deps.walletService, {get(target, key) {
     if (key === 'client') return new Proxy(target.client, {get(client, method) {
       if (/^(unlock|sign|send)/.test(String(method))) return async () => {
@@ -68,7 +69,13 @@ async function createPendingAcceptanceRuntime(config, deps) {
     },
   });
   return {
-    publisher,
+    publisher: {
+      ...publisher,
+      retry(ref) {
+        manualRetryCalls++;
+        return publisher.retry(ref);
+      },
+    },
     create: () => publisher.exclusive(async () => {
       if (await deps.get(listingKey)) return;
       assert(state.creations === 0, 'Never recreate the transfer.');
@@ -81,7 +88,8 @@ async function createPendingAcceptanceRuntime(config, deps) {
     async describe() {
       const listing = await deps.get(listingKey);
       return {reference, created: !!listing, runs: state.runs, creations: state.creations, prohibitedWalletCalls: state.prohibitedWalletCalls, reads,
-        originalListingPreserved: !listing || digest(listing) === state.originalHash,
+        manualRetryCalls,
+        originalListingPreserved: !!listing && digest(listing) === state.originalHash,
         publication: listing ? await publisher.state(reference) : null};
     },
     async close() {await publisher.stop(); agent.destroy();},

@@ -26,12 +26,18 @@ async function createRegtestListing({pending = false} = {}) {
   const wallet = await wdb.create();
   const payment = (await wallet.createReceive()).getAddress();
   miner.addresses.push(payment);
+  let minedTransfers = 0;
   async function mine(count = 1, mtx = null) {
     for (let i = 0; i < count; i++) {
       const job = await miner.cpu.createJob();
       if (i === 0 && mtx) {const [tx, view] = mtx.commit(); assert(job.addTX(tx, view));}
       job.refresh(); const block = await job.mineAsync();
       const entry = await chain.add(block); assert(entry); await wdb.addBlock(entry, block.txs);
+      if (pending) {
+        for (const tx of block.txs) {
+          minedTransfers += tx.outputs.filter(o => o.covenant.type === rules.types.TRANSFER).length;
+        }
+      }
     }
   }
   async function submit(mtx) {
@@ -56,6 +62,7 @@ async function createRegtestListing({pending = false} = {}) {
     assert(index >= 0);
     let height = -1;
     return {privateKey, transferTxHash: transfer.txid(),
+      get minedTransfers() {return minedTransfers;},
       nameLock: {name, transferTxHash: transfer.txid(), transferOutputIdx: index,
         publicKey: lock.publicKey.toString('hex'), lockScriptAddr: target.toString('regtest')},
       async confirm() {assert(height === -1); await mine(1, transfer); height = chain.height;},

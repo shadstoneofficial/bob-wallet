@@ -55,9 +55,12 @@ async function main() {
         assert(parseStructuredEvents(result.stdout + result.stderr).length === 0, 'Unexpected structured backend errors.');
         const report = JSON.parse(fs.readFileSync(path.join(config.userData, `pending-desktop-result-${run}.json`), 'utf8'));
         assert(report.ok, report.error);
+        assert(report.evidence.created && report.evidence.originalListingPreserved);
+        assert.equal(report.evidence.manualRetryCalls, 0);
         assert(report.phase === (run < 3 ? 'restart-required' : 'complete'));
         reports.push(report);
         const current = market.evidence();
+        assert.equal(current.syntheticTransfers, run === 1 ? 0 : 1);
         assert.equal(current.posts, run === 1 ? 0 : run === 2 ? 1 : 2);
         assert.equal(current.pendingRows, run === 1 ? 0 : 1);
       }

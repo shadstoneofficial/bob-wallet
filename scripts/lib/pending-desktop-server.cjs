@@ -82,7 +82,7 @@ async function createPendingDesktopMarket({userData, mode, source, python}) {
   return {
     nameLock: fixture.nameLock,
     confirm: fixture.confirm,
-    evidence: () => ({posts: requests.length, pins, pendingRows, reads, replayed, syntheticTransfers: 1, postTimes,
+    evidence: () => ({posts: requests.length, pins, pendingRows, reads, replayed, syntheticTransfers: fixture.minedTransfers, postTimes,
       identicalRetries: requests.length === 2 && requests[0] === requests[1],
       requestDigests: requests.map(body => crypto.createHash('sha256').update(body).digest('hex'))}),
     async close() {
