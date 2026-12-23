@@ -177,6 +177,7 @@ export default class Overview extends Component {
   }
 
   getExpiringSoonCount() {
+    if (this.props.namesError) return null;
     const { names, height, network } = this.props;
     if (!names || !height || !network || !networks[network]) {
       return 0;
@@ -471,7 +472,7 @@ export default class Overview extends Component {
           />
           <StatCard
             label={t('overviewExpiringSoon')}
-            value={String(expiringSoon)}
+            value={expiringSoon === null ? t('overviewHealthUnknown') : String(expiringSoon)}
             subtext={t('overviewExpiringSoonHelp')}
             tone={expiringSoon > 0 ? 'warn' : null}
             onClick={() => this.go('/expiring')}

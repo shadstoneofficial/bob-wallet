@@ -24,6 +24,7 @@ class Expiring extends Component {
     height: PropTypes.number,
     history: PropTypes.object.isRequired,
     isFetching: PropTypes.bool.isRequired,
+    namesError: PropTypes.bool,
     names: PropTypes.object.isRequired,
     namesList: PropTypes.array.isRequired,
     network: PropTypes.string.isRequired,
@@ -339,6 +340,11 @@ class Expiring extends Component {
           </HeaderRow>
           {isFetching ? (
             this.renderEmptyRow(t('loadingNDomains', rows.length))
+          ) : this.props.namesError ? (
+            this.renderEmptyRow(<span role="alert">
+              {t('recoveryLookupFailed')}{' '}
+              <button type="button" onClick={() => this.props.getMyNames()}>{t('retry')}</button>
+            </span>)
           ) : this.renderRows(rows)}
         </Table>
         <div className="expiring-page__section-header expiring-page__section-header--spaced">
@@ -478,6 +484,7 @@ export default withRouter(
     state => ({
       names: state.myDomains.names,
       isFetching: state.myDomains.isFetching,
+      namesError: Boolean(state.myDomains.errorMessage),
       namesList: Object.keys(state.myDomains.names),
       height: state.node.chain.height,
       network: state.wallet.network,

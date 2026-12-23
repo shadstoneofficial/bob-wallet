@@ -8,6 +8,7 @@ import {MemoryRouter} from 'react-router-dom';
 import {createMemoryHistory} from 'history';
 import reducers from '../../ducks';
 import Overview from './index';
+import Expiring from '../Expiring';
 import {act} from 'react-dom/test-utils';
 import {I18nContext} from '../../utils/i18n';
 import SelectRescanStrategy from '../Onboarding/SelectRescanStrategy';
@@ -172,6 +173,31 @@ test('name lookup separates no records, filters, ownership, failure and stale wa
   } finally {
     names.restore();
     coin.restore();
+  }
+  t.end();
+});
+
+test('failed ownership lookup cannot present a cached expiration or an empty wallet as current', t => {
+  const state = reducers(createMemoryHistory())(undefined, {type: '@@init'});
+  const data = fixture();
+  Object.assign(state.node, data.node);
+  Object.assign(state.wallet, data.wallet);
+  state.myDomains = {...state.myDomains, lookup: 'ownership check failed',
+    errorMessage: 'ownership check failed', names: {stale: {renewal: 360864}}};
+  const store = {getState: () => state, subscribe: () => () => {}, dispatch: () => {}};
+  const render = page => renderToStaticMarkup(<Provider store={store}><MemoryRouter>
+    <I18nContext.Provider value={context}>{page}</I18nContext.Provider>
+  </MemoryRouter></Provider>);
+  const overview = render(<Overview />);
+  for (const label of ['overviewOwnedNames', 'overviewExpiringSoon']) {
+    t.match(overview, new RegExp(label + '</span><span[^>]*>overviewHealthUnknown</span>'));
+  }
+  for (const names of [state.myDomains.names, {}]) {
+    state.myDomains = {...state.myDomains, names};
+    const page = render(<Expiring />);
+    t.match(page, /recoveryLookupFailed/);
+    t.match(page, />retry<\/button>/);
+    t.false(/expiringEmpty|>stale</.test(page));
   }
   t.end();
 });
