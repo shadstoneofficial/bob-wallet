@@ -16,6 +16,8 @@ import { BIDS_FILTER_NEED_REVEAL, NAME_STATES } from '../../constants/names';
 import { MARKETPLACE_STATUS } from '../../utils/marketplaceRequest';
 import { I18nContext } from '../../utils/i18n';
 import {fetchWalletStats} from '../../ducks/walletStats';
+import RecoveryHealth from './RecoveryHealth';
+import {isSyncComplete} from '../../components/SyncStatus';
 import BalanceSummary from './BalanceSummary';
 import AuctionSummaryStatus from './AuctionSummaryStatus';
 import {balanceReadiness} from '../../utils/balanceReadiness';
@@ -58,6 +60,9 @@ const ACTIVE_LISTING_STATUSES = new Set([
     walletWatchOnly: state.wallet.watchOnly,
     wallets: state.wallet.wallets,
     spv: state.node.spv,
+    rescanStatus: state.wallet.rescanStatus,
+    storageBlocked: state.storage.blocked,
+    nodeRunning: state.node.isRunning,
     walletSync: state.wallet.walletSync,
     walletHeight: state.wallet.walletHeight,
     rescanHeight: state.wallet.rescanHeight,
@@ -65,6 +70,7 @@ const ACTIVE_LISTING_STATUSES = new Set([
     updateAvailable: state.app.updateAvailable,
     names: state.myDomains.names,
     isFetchingNames: state.myDomains.isFetching,
+    namesError: Boolean(state.myDomains.errorMessage),
     listings: state.exchange.listings,
     isLoadingListings: state.exchange.isLoadingListings,
     marketplaceStatus: state.exchange.marketplaceStatus,
@@ -74,7 +80,7 @@ const ACTIVE_LISTING_STATUSES = new Set([
   (dispatch) => ({
     fetchWallet: () => dispatch(walletActions.fetchWallet()),
     updateHNSPrice: () => dispatch(nodeActions.updateHNSPrice()),
-    getMyNames: () => dispatch(myDomainsActions.getMyNames()),
+    getMyNames: refresh => dispatch(myDomainsActions.getMyNames(refresh)),
     getExchangeListings: () => dispatch(getExchangeListings()),
     fetchWalletStats: () => dispatch(fetchWalletStats()),
   })
@@ -99,6 +105,9 @@ export default class Overview extends Component {
     walletWatchOnly: PropTypes.bool,
     wallets: PropTypes.array,
     spv: PropTypes.bool,
+    rescanStatus: PropTypes.string,
+    storageBlocked: PropTypes.bool,
+    nodeRunning: PropTypes.bool,
     walletSync: PropTypes.bool,
     walletHeight: PropTypes.number,
     rescanHeight: PropTypes.number,
@@ -106,6 +115,7 @@ export default class Overview extends Component {
     updateAvailable: PropTypes.object,
     names: PropTypes.object.isRequired,
     isFetchingNames: PropTypes.bool,
+    namesError: PropTypes.bool,
     listings: PropTypes.array,
     isLoadingListings: PropTypes.bool,
     marketplaceStatus: PropTypes.string,
@@ -130,6 +140,7 @@ export default class Overview extends Component {
   }
 
   componentDidUpdate(prevProps) {
+    if (prevProps.walletSync && !this.props.walletSync) this.props.getMyNames(true);
     if (
       this.props.height !== prevProps.height
       || this.props.walletHeight !== prevProps.walletHeight
@@ -166,6 +177,7 @@ export default class Overview extends Component {
   }
 
   getExpiringSoonCount() {
+    if (this.props.namesError) return null;
     const { names, height, network } = this.props;
     if (!names || !height || !network || !networks[network]) {
       return 0;
@@ -299,21 +311,27 @@ export default class Overview extends Component {
       newBlockStatus,
     } = this.props;
 
+    if (this.props.storageBlocked) return t('storageErrorSyncStatus');
+    if (this.props.rescanStatus === 'failed') return t('walletRescanFailed');
+    if (!this.props.nodeRunning) return t('noConnection');
+    if (this.props.rescanStatus === 'waiting') return t('walletRescanWaiting');
+    if (walletSync && !rescanHeight) return t('rescanning');
+
     if (newBlockStatus) {
       return newBlockStatus;
     }
 
     if (walletSync && rescanHeight) {
-      const pct = Math.floor((walletHeight * 100) / rescanHeight);
+      const pct = Math.min(99, Math.floor((walletHeight * 100) / rescanHeight));
       return t('overviewHealthWalletRescanning', String(pct));
     }
 
-    if (progress != null && progress < 0.9999) {
-      return t('overviewHealthChainSyncing', ((progress || 0) * 100).toFixed(1));
+    if (isSyncComplete(this.props.chain)) {
+      return walletHeight < height ? t('synchronizing') : t('overviewHealthSynchronized');
     }
 
-    if (height) {
-      return t('overviewHealthSynchronized');
+    if (progress != null) {
+      return t('overviewHealthChainSyncing', Math.min(99.9, progress * 100).toFixed(1));
     }
 
     return t('overviewHealthUnknown');
@@ -449,12 +467,12 @@ export default class Overview extends Component {
         <div className="overview__grid overview__grid--counts">
           <StatCard
             label={t('overviewOwnedNames')}
-            value={isFetchingNames && !ownedCount ? '…' : String(ownedCount)}
+            value={this.props.namesError ? t('overviewHealthUnknown') : isFetchingNames && !ownedCount ? '…' : String(ownedCount)}
             onClick={() => this.go('/domain_manager')}
           />
           <StatCard
             label={t('overviewExpiringSoon')}
-            value={String(expiringSoon)}
+            value={expiringSoon === null ? t('overviewHealthUnknown') : String(expiringSoon)}
             subtext={t('overviewExpiringSoonHelp')}
             tone={expiringSoon > 0 ? 'warn' : null}
             onClick={() => this.go('/expiring')}
@@ -538,7 +556,7 @@ export default class Overview extends Component {
             value={syncLabel}
             subtext={
               height
-                ? t('overviewHealthHeights', String(height), String(walletHeight || height))
+                ? t('overviewHealthHeights', String(height), String(walletHeight ?? '—'))
                 : null
             }
             onClick={() => this.go('/settings')}
@@ -557,6 +575,7 @@ export default class Overview extends Component {
             onClick={() => this.go('/settings')}
           />
         </div>
+        <RecoveryHealth />
       </section>
     );
   }

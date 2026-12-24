@@ -4,3 +4,31 @@
   @extend %btn-primary;
   margin-top: 1rem;
 }
+
+.splash-rollback {
+  max-width: 32rem;
+  padding: 0 1.5rem 2rem;
+  text-align: center;
+  line-height: 1.5;
+
+  h1 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  a {
+    display: inline-block;
+    padding: 0.6rem 1rem;
+    border-radius: 0.4rem;
+    background: #175abb;
+    color: white;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  small {
+    display: block;
+    margin-top: 1.25rem;
+    opacity: 0.8;
+  }
+}

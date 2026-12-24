@@ -15,7 +15,7 @@ const {SwapProof} = require('shakedex/src/swapProof');
 const {Auction} = require('shakedex/src/auction');
 const secp = require('bcrypto/lib/secp256k1');
 
-async function createRegtestListing() {
+async function createRegtestListing({pending = false} = {}) {
   const network = Network.get('regtest');
   const workers = new WorkerPool({enabled: false});
   const blocks = new BlockStore({memory: true, network});
@@ -26,12 +26,18 @@ async function createRegtestListing() {
   const wallet = await wdb.create();
   const payment = (await wallet.createReceive()).getAddress();
   miner.addresses.push(payment);
+  let minedTransfers = 0;
   async function mine(count = 1, mtx = null) {
     for (let i = 0; i < count; i++) {
       const job = await miner.cpu.createJob();
       if (i === 0 && mtx) {const [tx, view] = mtx.commit(); assert(job.addTX(tx, view));}
       job.refresh(); const block = await job.mineAsync();
       const entry = await chain.add(block); assert(entry); await wdb.addBlock(entry, block.txs);
+      if (pending) {
+        for (const tx of block.txs) {
+          minedTransfers += tx.outputs.filter(o => o.covenant.type === rules.types.TRANSFER).length;
+        }
+      }
     }
   }
   async function submit(mtx) {
@@ -48,7 +54,27 @@ async function createRegtestListing() {
   await mine(network.names.treeInterval);
   const privateKey = secp.privateKeyGenerate();
   const lock = new NameLockFinalize({name, finalizeTxHash: 'aa'.repeat(32), finalizeOutputIdx: 0, privateKey});
-  const transfer = await submit(await wallet.createTransfer(name, Address.fromScript(createLockScript(lock.publicKey))));
+  const target = Address.fromScript(createLockScript(lock.publicKey));
+  if (pending) {
+    const transfer = await wallet.createTransfer(name, target);
+    await wallet.sign(transfer); assert(transfer.verify()); await wdb.addTX(transfer.toTX());
+    const index = transfer.outputs.findIndex(o => o.covenant.type === rules.types.TRANSFER);
+    assert(index >= 0);
+    let height = -1;
+    return {privateKey, transferTxHash: transfer.txid(),
+      get minedTransfers() {return minedTransfers;},
+      nameLock: {name, transferTxHash: transfer.txid(), transferOutputIdx: index,
+        publicKey: lock.publicKey.toString('hex'), lockScriptAddr: target.toString('regtest')},
+      async confirm() {assert(height === -1); await mine(1, transfer); height = chain.height;},
+      transfer: async () => ({hash: transfer.txid(), height}),
+      coin: async () => {const c = await chain.db.getCoin(transfer.hash(), index); return c ? c.getJSON('regtest') : null;},
+      nameInfo: async () => ({info: (await chain.db.getNameState(nameHash)).getJSON(chain.height, network)}),
+      snapshot: async () => ({network: 'regtest', chain: {height: chain.height,
+        tip: chain.tip.hash.toString('hex'), progress: 1, options: {spv: false}}}),
+      async close() {privateKey.fill(0); await wdb.close(); await miner.close(); await chain.close(); await blocks.close(); await workers.close();},
+    };
+  }
+  const transfer = await submit(await wallet.createTransfer(name, target));
   await mine(network.names.transferLockup + 1);
   const final = await submit(await wallet.createFinalize(name));
   lock.finalizeTxHash = final.txid();

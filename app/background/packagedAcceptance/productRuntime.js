@@ -243,7 +243,12 @@ function createProductRuntime(config, db) {
       return restoreInitialization;
     },
     async initializeMarket(services) {
-      if (plan.fixtureType !== 'market-renewal' || market) reject('non-market or repeated market initialization');
+      if (!['market-renewal', 'pending-publication'].includes(plan.fixtureType) || market) reject('non-market or repeated market initialization');
+      if (plan.fixtureType === 'pending-publication') {
+        market = await services.shakedex.installPendingAcceptance(config, services.db);
+        services.ipc.defaultServer.withService('PendingAcceptance', {create: market.create});
+        return market.describe();
+      }
       market = await require('./marketRuntime').createMarketAcceptanceRuntime(config, services);
       services.ipc.defaultServer.withService('Shakedex', market.methods);
       return market.describe();

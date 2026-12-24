@@ -123,6 +123,34 @@ test('background timer resumes a saved intent without opening the Marketplace or
   } finally {await f.publisher.stop(); clock.restore();}
 });
 
+test('scheduled publication waits through import, replay and failed recovery, then resumes once', async () => {
+  require('@babel/register')({configFile: false, babelrc: false, only: [/recoveryAdmission\.js$/],
+    presets: [['@babel/preset-env', {targets: {node: 'current'}}]]});
+  const {createRecoveryAdmission} = require('../../app/background/wallet/recoveryAdmission');
+  const recovery = {status: 'idle', ready: true};
+  const f = fixture();
+  const admission = createRecoveryAdmission(() => recovery);
+  f.walletService.recoveryAdmission = admission;
+  const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+  try {
+    await f.seed();
+    const token = admission.beginImport();
+    f.publisher.start();
+    await clock.tickAsync(1001);
+    const finish = admission.beginRescan(token);
+    recovery.status = 'scanning';
+    await clock.tickAsync(60000);
+    finish();
+    recovery.status = 'failed';
+    await clock.tickAsync(60000);
+    assert.deepEqual(f.routes, [], 'no Market access while recovery is incomplete');
+    recovery.status = 'complete';
+    await clock.tickAsync(120000);
+    assert.equal(f.posts.length, 1);
+    assert.equal((await f.publisher.state(f.reference())).status, 'published');
+  } finally {await f.publisher.stop(); clock.restore();}
+});
+
 test('actual Shakedex transfer entry point broadcasts once and persists intent before any publication', async () => {
   const f = fixture(); const writes = []; let transfers = 0; let decryptions = 0;
   const db = {open: async () => {}, close: async () => {},

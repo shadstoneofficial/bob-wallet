@@ -497,7 +497,9 @@ if (isPrimaryInstance) {
     menuBuilder.buildMenu();
 
     if (packagedAcceptanceConfig?.marketAutomation) {
-      require('./background/packagedAcceptance/marketDesktopDriver').runMarketDesktop({
+      (packagedAcceptanceConfig.scenario === 'pending-publication'
+        ? require('./background/packagedAcceptance/pendingDesktopDriver').runPendingDesktop
+        : require('./background/packagedAcceptance/marketDesktopDriver').runMarketDesktop)({
         config: packagedAcceptanceConfig, window: firstWindow, app,
         market: require('./background/packagedAcceptance/productRuntime').getProductRuntime().marketRuntime,
       }).catch(error => {console.error('Packaged test shutdown failed:', error); app.quit();});

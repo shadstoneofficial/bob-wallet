@@ -592,3 +592,40 @@ body.bob-theme-dark {
     }
   }
 }
+
+.overview__recovery {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba($manatee-gray, 0.3);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+
+  h4 { margin: 0; font-size: 0.95rem; }
+  p { margin: 0.35rem 0; }
+  summary { cursor: pointer; text-decoration: underline; }
+  pre {
+    white-space: pre-wrap;
+    user-select: text;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    background: rgba($manatee-gray, 0.12);
+  }
+  button {
+    max-width: 100%;
+    background: #175ebc;
+    color: white;
+    margin: 0.7rem 0.75rem 0 0;
+    border: 0;
+    border-radius: 0.45rem;
+    padding: 0.6rem 0.9rem;
+    font: inherit;
+    cursor: pointer;
+    white-space: normal;
+    &:hover { background: #124e9d; }
+  }
+  button:focus-visible, summary:focus-visible {
+    outline: 2px solid $azure-blue;
+    outline-offset: 3px;
+  }
+}

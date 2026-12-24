@@ -100,6 +100,9 @@ class WalletService {
     this.lastProgressUpdate = 0;
     this.lastKnownChainHeight = 0;
     this.heightBeforeRescan = null; // null = not rescanning
+    // Import choice only, never proof of scan completion. Wallet object identity
+    // keeps this session hint separate across networks, deletion and recreation.
+    this.importScopes = new WeakMap();
     this.rescanBackendGeneration = 0;
     this.walletSelectionGeneration = 0;
     this.rescanListener = null;
@@ -614,6 +617,7 @@ class WalletService {
       }
 
       const res = await this.node.wdb.create(options);
+      this.importScopes.set(res, rescanHeight === 0 ? 'full' : 'limited');
       const wallets = await this.listWallets();
 
       dispatchToMainWindow({
@@ -2478,7 +2482,8 @@ class WalletService {
         suffixes.push('Multisig');
 
       const displayName = suffixes.length ? `${wid} (${suffixes.join(', ')})` : wid;
-      ret.push({ wid, encrypted, watchOnly, type, displayName });
+      const importScope = this.importScopes.get(wallet);
+      ret.push({ wid, encrypted, watchOnly, type, displayName, importScope });
     }
 
     return ret;
