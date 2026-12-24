@@ -7,6 +7,7 @@ import {Provider} from 'react-redux';
 import {MemoryRouter} from 'react-router-dom';
 import {createMemoryHistory} from 'history';
 import reducers from '../../ducks';
+import {setUpdateStage} from '../../ducks/app';
 import Overview from './index';
 import DomainManager from '../DomainManager';
 import Expiring from '../Expiring';
@@ -225,5 +226,26 @@ test('Overview renders the actual zero wallet height beside a synced chain', t =
   t.false(html.includes('overviewHealthSynchronized'));
   t.match(html, /recoveryCopy/);
   t.match(html, /Wallet height 0/);
+  t.end();
+});
+
+test('Overview only says up to date after a successful updater check', t => {
+  const reduce = reducers(createMemoryHistory());
+  let state = reduce(undefined, {type: '@@init'});
+  const store = {getState: () => state, subscribe: () => () => {}, dispatch: () => {}};
+  for (const [stage, key] of [
+    [null, 'overviewUpdatesUnchecked'], ['disabled', 'overviewUpdatesDisabled'],
+    ['checking', 'checking'], ['current', 'overviewHealthUpToDate'],
+    ['available', 'overviewHealthUpdateAvailable'], ['downloaded', 'overviewUpdatesDownloaded'],
+    ['error', 'overviewUpdatesFailed'], ['unavailable', 'unavailable'],
+    ['installFailed', 'overviewUpdatesFailed'], ['unexpected', 'overviewHealthUnknown'],
+  ]) {
+    if (stage) state = reduce(state, setUpdateStage(stage));
+    const html = renderToStaticMarkup(<Provider store={store}><MemoryRouter>
+      <I18nContext.Provider value={context}><Overview /></I18nContext.Provider>
+    </MemoryRouter></Provider>);
+    t.ok(html.includes('overviewHealthUpdates</span><span class="overview__card-value">' + key + '</span>'), stage || 'initial');
+    t.equal(html.includes('overviewHealthUpToDate'), stage === 'current');
+  }
   t.end();
 });

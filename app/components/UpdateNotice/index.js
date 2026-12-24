@@ -7,19 +7,25 @@ export default class UpdateNotice extends React.Component {
   static contextType = I18nContext;
   state = {};
   componentDidMount() {
-    if (require('electron').app?.isAcceptance === true) return;
+    if (require('electron').app?.isAcceptance === true) {
+      this.props.onStage?.('disabled');
+      return;
+    }
     this.mounted = true;
     this.poll();
   }
   componentWillUnmount() { this.mounted = false; clearTimeout(this.timer); }
   poll = async () => {
+    let next;
     try {
-      const next = await client.getState();
-      if (this.mounted) this.setState({stage: next.stage, target: next.target});
+      next = await client.getState();
     } catch (_) {
-      if (this.mounted) this.setState({stage: 'unavailable', target: null});
+      next = {stage: 'unavailable', target: null};
     }
-    if (this.mounted) this.timer = setTimeout(this.poll, 5000);
+    if (!this.mounted) return;
+    this.setState({stage: next.stage, target: next.target});
+    this.props.onStage?.(next.stage);
+    this.timer = setTimeout(this.poll, 5000);
   };
   render() {
     const {stage, target} = this.state;

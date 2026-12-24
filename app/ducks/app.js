@@ -1,6 +1,4 @@
-import semver from 'semver';
 import {normalizeLocale} from '../utils/i18n';
-const pkg = require('../../package.json');
 import settingsClient from "../utils/settingsClient";
 import hip2Client from '../utils/hip2Client';
 import { SET_HIP2_PORT } from "./hip2Reducer";
@@ -9,7 +7,7 @@ const SET_DEEPLINK = 'app/setDeeplink';
 const SET_LOCALE = 'app/setLocale';
 const SET_CUSTOM_LOCALE = 'app/setCustomLocale';
 const SET_DEEPLINK_PARAMS = 'app/setDeeplinkParams';
-const SET_UPDATE_AVAILABLE = 'app/setUpdateAvailable';
+const SET_UPDATE_STAGE = 'app/setUpdateStage';
 const SET_THEME = 'app/setTheme';
 const SET_SHOW_USD_VALUE = 'app/setShowUsdValue';
 
@@ -20,24 +18,10 @@ const initialState = {
   customLocale: null,
   theme: 'light',
   showUsdValue: true,
-  updateAvailable: null,
+  updateStage: 'idle',
 };
 
-export const checkForUpdates = () => async (dispatch) => {
-  const latestRelease = await settingsClient.getLatestRelease();
-  if (!latestRelease) return;
-
-  const canUpdate = semver.valid(latestRelease.tag_name) && semver.gt(latestRelease.tag_name, pkg.version);
-  if (canUpdate) {
-    dispatch({
-      type: SET_UPDATE_AVAILABLE,
-      payload: {
-        version: latestRelease.tag_name,
-        url: `https://github.com/shadstoneofficial/bob-wallet/releases/tag/${latestRelease.tag_name}`,
-      },
-    });
-  }
-};
+export const setUpdateStage = stage => ({type: SET_UPDATE_STAGE, payload: stage});
 
 export const initHip2 = () => async (dispatch) => {
   dispatch({
@@ -188,11 +172,8 @@ export default function appReducer(state = initialState, action) {
         ...state,
         showUsdValue: action.payload,
       };
-    case SET_UPDATE_AVAILABLE:
-      return {
-        ...state,
-        updateAvailable: action.payload,
-      };
+    case SET_UPDATE_STAGE:
+      return state.updateStage === action.payload ? state : {...state, updateStage: action.payload};
     default:
       return state;
   }
