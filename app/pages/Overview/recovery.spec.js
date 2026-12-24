@@ -8,6 +8,7 @@ import {MemoryRouter} from 'react-router-dom';
 import {createMemoryHistory} from 'history';
 import reducers from '../../ducks';
 import Overview from './index';
+import DomainManager from '../DomainManager';
 import Expiring from '../Expiring';
 import {act} from 'react-dom/test-utils';
 import {I18nContext} from '../../utils/i18n';
@@ -198,7 +199,15 @@ test('failed ownership lookup cannot present a cached expiration or an empty wal
     t.match(page, /recoveryLookupFailed/);
     t.match(page, />retry<\/button>/);
     t.false(/expiringEmpty|>stale</.test(page));
+    const manager = render(<DomainManager />);
+    t.match(manager, /recoveryLookupFailed/);
+    t.match(manager, />retry<\/button>/);
+    t.false(/domain-manager__page-control|domainManagerEmpty|>stale</.test(manager));
   }
+  state.myDomains = {...state.myDomains, names: {stale: {renewal: 360864}},
+    isFetching: true, lookup: 'loading', errorMessage: ''};
+  t.false(render(<DomainManager />).includes('domain-manager__page-control'),
+    'hide cached pagination until the retry resolves');
   t.end();
 });
 

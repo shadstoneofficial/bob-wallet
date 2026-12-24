@@ -164,6 +164,11 @@ class DomainManager extends Component {
     return namesList;
   }
 
+  retryLookup = () => {
+    this.setState({currentPageIndex: 0});
+    this.props.getMyNames();
+  };
+
   getExpirationHeight(name) {
     const domain = this.props.names[name];
     const network = networks[this.props.network];
@@ -600,7 +605,7 @@ class DomainManager extends Component {
         <div className="domain-manager">
           <div role="alert">
             <p>{t('recoveryLookupFailed')}</p>
-            <button type="button" onClick={() => this.props.getMyNames()}>{t('retry')}</button>
+            <button type="button" onClick={this.retryLookup}>{t('retry')}</button>
           </div>
         </div>
       );
@@ -625,7 +630,7 @@ class DomainManager extends Component {
     return (
       <>
         {this.renderBody(namesList)}
-        {this.renderControls(namesList)}
+        {!this.props.isFetching && !this.props.namesError && this.renderControls(namesList)}
         {this.renderConfirmFinalizeModal()}
         {this.state.isShowingBulkTransfer && (
           <BulkTransfer
