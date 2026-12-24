@@ -1,3 +1,4 @@
+import {setUpdateStage} from '../../ducks/app';
 import UpdateNotice from '../UpdateNotice';
 import React, { Component } from 'react';
 import { withRouter, NavLink } from 'react-router-dom';
@@ -30,11 +31,11 @@ const nodeClient = clientStub(() => require('electron').ipcRenderer);
     rescanHeight: state.wallet.rescanHeight,
     address: state.wallet.receiveAddress,
   }),
-  dispatch => ({
-  }),
+  {setUpdateStage},
 )
 class Sidebar extends Component {
   static propTypes = {
+    setUpdateStage: PropTypes.func.isRequired,
     history: PropTypes.shape({
       push: PropTypes.func.isRequired
     }).isRequired,
@@ -263,7 +264,7 @@ class Sidebar extends Component {
         <div className="sidebar__footer__version" title={`Bob LearnHNS ${pkg.version}`}>
           Bob LearnHNS v{pkg.version}
         </div>
-        <UpdateNotice />
+        <UpdateNotice onStage={this.props.setUpdateStage} />
         {newBlockStatus ? (
           <div className="sidebar__footer__row">
             <div className="sidebar__footer__title">{newBlockStatus}</div>

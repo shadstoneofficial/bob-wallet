@@ -45,7 +45,7 @@ import VerifyMessage from "../VerifyMessage";
 import Addons from '../Addons';
 import ShakeX from '../../addons/shakex';
 import Messages from '../Messages';
-import {fetchLocale, fetchTheme, fetchShowUsdValue, initHip2, checkForUpdates} from "../../ducks/app";
+import {fetchLocale, fetchTheme, fetchShowUsdValue, initHip2} from "../../ducks/app";
 import Multisig from "../Multisig";
 import {I18nContext} from "../../utils/i18n";
 import {EXPLORERS} from "../../constants/explorers";
@@ -65,7 +65,6 @@ const settingClient = sClientStub(() => require('electron').ipcRenderer);
   (dispatch) => ({
     initHip2: () => dispatch(initHip2()),
     setExplorer: (explorer) => dispatch(nodeActions.setExplorer(explorer)),
-    checkForUpdates: () => dispatch(checkForUpdates()),
     fetchLocale: () => dispatch(fetchLocale()),
     fetchTheme: () => dispatch(fetchTheme()),
     fetchShowUsdValue: () => dispatch(fetchShowUsdValue()),

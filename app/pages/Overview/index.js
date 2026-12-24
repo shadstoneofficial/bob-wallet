@@ -28,6 +28,22 @@ const analytics = aClientStub(() => require('electron').ipcRenderer);
 // ~30 days of 10-minute blocks — matches Expiring page "soon" window.
 const EXPIRING_SOON_BLOCKS = 30 * 24 * 6;
 
+// Only a successful check can report that the installed version is current.
+const UPDATE_LABELS = {
+  disabled: 'overviewUpdatesDisabled',
+  idle: 'overviewUpdatesUnchecked',
+  checking: 'checking',
+  current: 'overviewHealthUpToDate',
+  available: 'overviewHealthUpdateAvailable',
+  downloading: 'updatesStage_downloading',
+  downloaded: 'overviewUpdatesDownloaded',
+  installing: 'overviewUpdatesInstalling',
+  error: 'overviewUpdatesFailed',
+  downloadFailed: 'overviewUpdatesFailed',
+  installFailed: 'overviewUpdatesFailed',
+  unavailable: 'unavailable',
+};
+
 const ACTIVE_LISTING_STATUSES = new Set([
   LISTING_STATUS.ACTIVE,
   LISTING_STATUS.TRANSFER_CONFIRMING,
@@ -67,7 +83,7 @@ const ACTIVE_LISTING_STATUSES = new Set([
     walletHeight: state.wallet.walletHeight,
     rescanHeight: state.wallet.rescanHeight,
     newBlockStatus: state.node.newBlockStatus,
-    updateAvailable: state.app.updateAvailable,
+    updateStage: state.app.updateStage,
     names: state.myDomains.names,
     isFetchingNames: state.myDomains.isFetching,
     namesError: Boolean(state.myDomains.errorMessage),
@@ -112,7 +128,7 @@ export default class Overview extends Component {
     walletHeight: PropTypes.number,
     rescanHeight: PropTypes.number,
     newBlockStatus: PropTypes.string,
-    updateAvailable: PropTypes.object,
+    updateStage: PropTypes.string,
     names: PropTypes.object.isRequired,
     isFetchingNames: PropTypes.bool,
     namesError: PropTypes.bool,
@@ -526,15 +542,14 @@ export default class Overview extends Component {
       spv,
       height,
       walletHeight,
-      updateAvailable,
+      updateStage,
     } = this.props;
 
     const modeLabel = spv ? t('overviewHealthSpv') : t('overviewHealthFullNode');
     const syncLabel = this.getSyncLabel();
     const marketplaceLabel = this.getMarketplaceLabel();
-    const updateLabel = updateAvailable
-      ? t('overviewHealthUpdateAvailable')
-      : t('overviewHealthUpToDate');
+    const stage = require('electron').app?.isAcceptance === true ? 'disabled' : updateStage;
+    const updateLabel = UPDATE_LABELS[stage] || 'overviewHealthUnknown';
 
     return (
       <section className="overview__section">
@@ -570,9 +585,9 @@ export default class Overview extends Component {
           <StatCard
             compact
             label={t('overviewHealthUpdates')}
-            value={updateLabel}
-            tone={updateAvailable ? 'warn' : null}
-            onClick={() => this.go('/settings')}
+            value={t(updateLabel)}
+            tone={['available', 'downloaded', 'error', 'downloadFailed', 'installFailed', 'unavailable'].includes(stage) ? 'warn' : null}
+            onClick={() => this.go('/settings/general')}
           />
         </div>
         <RecoveryHealth />

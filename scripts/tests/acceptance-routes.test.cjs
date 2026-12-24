@@ -124,3 +124,16 @@ test('acceptance cannot replace a backend failure with a fixture or ordinary rou
     } finally {await act(async () => root.unmount());}
   }
 });
+
+test('wallet screens skip the connected registration poller only during isolated acceptance', () => {
+  const WalletRegistration = require('../../app/components/RegisterAll').default;
+  const previous = active;
+  try {
+    active = true;
+    assert.equal(require('react-dom/server').renderToStaticMarkup(React.createElement(WalletRegistration)), '');
+    active = false;
+    assert.ok(WalletRegistration({}).type);
+  } finally {
+    active = previous;
+  }
+});

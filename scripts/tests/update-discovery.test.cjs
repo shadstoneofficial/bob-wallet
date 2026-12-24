@@ -56,22 +56,39 @@ test('notice opens the internal panel, shows install readiness and ignores stale
   const source = fs.readFileSync(path.join(__dirname, '../../app/components/UpdateNotice/index.js'), 'utf8');
   const compiled = require('@babel/core').transformSync(source, {configFile:false,babelrc:false,
     presets:[['@babel/preset-env',{targets:{node:'current'}}],'@babel/preset-react']}).code;
+  const app = {isAcceptance: true};
   let resolve; const exports = {};
   new Function('require','exports',compiled)(name => {
+    if (name === 'electron') return {app};
     if (name==='react') return React;
     if (name==='react-router-dom') return {Link: p => React.createElement('a',{href:p.to},p.children)};
     if (name.endsWith('/ipc/ipc')) return {makeClient:()=>({getState:()=>new Promise(r=>{resolve=r;})})};
     if (name.endsWith('/i18n')) return {I18nContext:React.createContext({})};
     throw Error(name);
   },exports);
-  const view = new exports.default({}); const render = () => require('react-dom/server').renderToStaticMarkup(view.render());
+  const stages = [];
+  const isolated = new exports.default({onStage: stage => stages.push(stage)});
+  isolated.componentDidMount();
+  assert.deepEqual(stages, ['disabled']);
+  assert.equal(resolve, undefined, 'no sidebar polling in isolated mode');
+  assert.equal(isolated.render(), null);
+  isolated.componentWillUnmount();
+  app.isAcceptance = false;
+  const view = new exports.default({onStage: stage => stages.push(stage)}); const render = () => require('react-dom/server').renderToStaticMarkup(view.render());
   for (const locale of ['en','zh-CN','ru-RU','th-TH']) {
     const strings=require(`../../locales/${locale}.json`); view.context={t:key=>strings[key]};
     view.state={stage:'available',target:'3.0.0'}; assert.match(render(),/href="\/settings\/general"/); assert(render().includes(strings.updateAvailable));
     view.state={stage:'downloaded',target:'3.0.0'}; assert(render().includes(strings.updatesInstall));
     for (const stage of ['current','error','disabled','checking']) {view.state={stage,target:'3.0.0'}; assert.equal(render(),'');}
   }
+  view.setState = () => {};
+  view.componentDidMount();
+  resolve({stage: 'current'});
+  await new Promise(r => setImmediate(r));
+  view.componentWillUnmount();
+  assert.deepEqual(stages, ['disabled', 'current']);
   let changed=0; view.setState=()=>changed++;
   view.componentDidMount();view.componentWillUnmount();resolve({stage:'available',target:'4.0.0'});
   await new Promise(r=>setImmediate(r));assert.equal(changed,0);
+  assert.deepEqual(stages, ['disabled', 'current']);
 });

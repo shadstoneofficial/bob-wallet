@@ -10,7 +10,11 @@ const actions = makeClient(inject, 'Updates', ['check', 'download', 'install', '
 export default class Updates extends React.Component {
   static contextType = I18nContext;
   state = {stage: 'idle'};
-  componentDidMount() { this.mounted = true; this.poll(); }
+  componentDidMount() {
+    if (require('electron').app?.isAcceptance === true) return;
+    this.mounted = true;
+    this.poll();
+  }
   componentWillUnmount() { this.mounted = false; clearTimeout(this.timer); }
   poll = async () => {
     try {
@@ -32,6 +36,12 @@ export default class Updates extends React.Component {
   };
   render() {
     const {t} = this.context;
+    if (require('electron').app?.isAcceptance === true) {
+      return <section className="settings-updates" aria-labelledby="updates-title">
+        <h2 id="updates-title">{t('updatesTitle')}</h2>
+        <p role="status">{t('updatesStage_disabled')}</p>
+      </section>;
+    }
     const {stage, version, target, progress, url, installable, error, transportError, sending, automatic, preferenceError, notes} = this.state;
     const button = (key, action) => <button className="settings__content__section__cta" disabled={sending}
       onClick={() => this.act(action)}>{t(key)}</button>;

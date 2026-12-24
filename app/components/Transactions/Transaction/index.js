@@ -188,7 +188,7 @@ class Transaction extends Component {
       </div>
       {typeof tx.balanceAfter === 'number' ? (
         <div className="transaction__balance-after">
-          Spendable after {displayBalance(tx.balanceAfter)} HNS
+          {this.context.t('txnsSpendableAfter', displayBalance(tx.balanceAfter))}
         </div>
       ) : null}
     </div>

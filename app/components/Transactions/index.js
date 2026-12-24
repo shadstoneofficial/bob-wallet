@@ -18,16 +18,6 @@ import { displayBalance } from '../../utils/balances';
 
 const {dialog} = require('electron');
 
-const SORT_BY_TYPES = {
-  DATE_DESCENDING: 'Date - Descending',
-  DATE_ASCENDING: 'Date - Ascending',
-};
-
-const SORT_BY_DROPDOWN = [
-  { label: SORT_BY_TYPES.DATE_DESCENDING },
-  { label: SORT_BY_TYPES.DATE_ASCENDING },
-];
-
 const ITEM_PER_DROPDOWN = [
   { label: '5', value: 5 },
   { label: '10', value: 10 },
@@ -209,7 +199,7 @@ export default class Transactions extends Component {
       <div className="transactions">
         <div className="transactions__header">
           <div className="transactions__balance-summary">
-            <div className="transactions__balance-summary__label">Current spendable</div>
+            <div className="transactions__balance-summary__label">{t('txnsCurrentSpendable')}</div>
             <div className="transactions__balance-summary__value">
               {displayBalance(this.props.spendableBalance || 0)} HNS
             </div>
@@ -224,7 +214,10 @@ export default class Transactions extends Component {
             <div className="transactions__go-to__text">{t('sortBy')}:</div>
             <Dropdown
               className="transactions__go-to__dropdown transactions__sort-by__dropdown"
-              items={SORT_BY_DROPDOWN}
+              items={[
+                {label: t('txnsDateDescending')},
+                {label: t('txnsDateAscending')},
+              ]}
               onChange={sortBy => this.setState({ sortBy })}
               currentIndex={this.state.sortBy}
             />

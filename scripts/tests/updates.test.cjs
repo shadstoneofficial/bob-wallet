@@ -221,9 +221,11 @@ test('updater view renders all four locales and discards late responses after un
   const source = fs.readFileSync(path.join(__dirname, '../../app/pages/Settings/Updates.js'), 'utf8');
   const compiled = require('@babel/core').transformSync(source, {configFile: false, babelrc: false,
     presets: [['@babel/preset-env', {targets: {node: 'current'}}], '@babel/preset-react']}).code;
+  const app = {isAcceptance: true};
   let resolveStatus;
   const exports = {};
   new Function('require', 'exports', compiled)(name => {
+    if (name === 'electron') return {app};
     if (name === 'react') return React;
     if (name.endsWith('/ipc/ipc')) return {makeClient: () => ({getState: () => new Promise(resolve => {resolveStatus = resolve;})})};
     if (name.endsWith('/i18n')) return {I18nContext: React.createContext({})};
@@ -231,6 +233,15 @@ test('updater view renders all four locales and discards late responses after un
     throw new Error(name);
   }, exports);
   const View = exports.default;
+  const isolated = new View({});
+  isolated.context = {t: key => require('../../locales/th-TH.json')[key]};
+  isolated.componentDidMount();
+  assert.equal(resolveStatus, undefined, 'no updater polling in isolated mode');
+  const disabled = require('react-dom/server').renderToStaticMarkup(isolated.render());
+  assert(disabled.includes(isolated.context.t('updatesStage_disabled')));
+  assert.doesNotMatch(disabled, /<button|<input|role="alert"/);
+  isolated.componentWillUnmount();
+  app.isAcceptance = false;
   const view = new View({});
   let updates = 0;
   view.setState = () => {updates++;};
