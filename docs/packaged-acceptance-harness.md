@@ -153,7 +153,7 @@ Fixtures are on the explicit `/acceptance-fixtures` route, not an unconditional 
 
 ## Pending publication and recovery checks on macOS
 
-Run the pending desktop scenario with the matching packaged app, local Market source and isolated Python environment. Quit normal Bob first. To reproduce macOS background rendering conditions, hide the isolated window with Command-H once launch three has started. Keep the Mac awake. The test briefly disables background throttling only while capturing the pending notice. It restores the prior setting even on capture errors.
+Run the pending desktop scenario with the matching packaged app, local Market source and isolated Python environment. Quit normal Bob first. To reproduce macOS background rendering conditions, append `--hide-final` after the app path in `npm run test:pending-desktop -- "/absolute/path/to/Bob LearnHNS.app" --hide-final`. This hides the third test window after the fixture loads and asserts that it stayed hidden at capture. Keep the Mac awake. The test briefly disables background throttling only while capturing the pending notice. It restores the prior setting even on capture errors.
 
 The runner records functional and screenshot verdicts separately in `evidence.json`. A failed capture must still allow the 65-second duplicate check to run. Each report includes `visual.attempts` with paint readiness, empty image flags and SHA-256 hashes when available. The complete test requires three stable captures and independent Vision checks of the saved text. A missing or incorrect image is a failure even if the publisher succeeds. Keep the full evidence directory private.
 

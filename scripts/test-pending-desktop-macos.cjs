@@ -14,6 +14,7 @@ const {checkPendingScreenshots} = require('./lib/pending-screenshots.cjs');
 async function main() {
   assert(process.platform === 'darwin', 'macOS desktop required.');
   const appPath = path.resolve(process.argv[2] || '');
+  const hideFinal = process.argv.includes('--hide-final');
   const executable = path.join(appPath, 'Contents/MacOS/Bob LearnHNS');
   assert(fs.existsSync(executable), 'Pass the locally built app path.');
   const source = process.env.BOB_MARKET_SOURCE;
@@ -48,7 +49,8 @@ async function main() {
           BOB_ACCEPTANCE_USER_DATA: config.userData, BOB_ACCEPTANCE_MANIFEST: manifestPath,
           BOB_ACCEPTANCE_TOKEN: config.activationToken});
         console.log(`Running ${scenario}, app process ${run}.`);
-        const result = await runChild({executable, env, timeoutMs: 480000});
+        const args = run === 3 && hideFinal ? ['--bob-test-hide-final'] : [];
+        const result = await runChild({executable, args, env, timeoutMs: 480000});
         fs.writeFileSync(path.join(config.userData, `desktop-process-${run}.log`), result.stdout + '\n' + result.stderr, {mode: 0o600});
         assert(!result.result.timeout && result.result.code === 0, `App failed; see ${config.userData}/desktop-process-${run}.log`);
         const status = JSON.parse(fs.readFileSync(config.statusPath, 'utf8'));
@@ -59,6 +61,9 @@ async function main() {
         assert(report.evidence.created && report.evidence.originalListingPreserved);
         assert.equal(report.evidence.manualRetryCalls, 0);
         assert(report.phase === (run < 3 ? 'restart-required' : 'complete'));
+        if (hideFinal && run === 3) {
+          assert.equal(report.visual?.windowVisible, false, 'Final capture must exercise a hidden window.');
+        }
         reports.push(report);
         const current = market.evidence();
         assert.equal(current.syntheticTransfers, run === 1 ? 0 : 1);

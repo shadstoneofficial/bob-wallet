@@ -100,6 +100,7 @@ async function runPendingDesktop({config, window, market, app}) {
       await capture('retry', expected);
     } else {
       assert(run === 3);
+      if (process.argv.includes('--bob-test-hide-final')) window.hide();
       const expected = 'Pending notice accepted by';
       await wait(async () => (await text()).includes(expected), 'accepted UI after automatic retry');
       const state = await market.describe();
