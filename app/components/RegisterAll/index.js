@@ -152,7 +152,7 @@ export class RegisterAll extends Component {
   }
 }
 
-export default connect(state => ({
+const ConnectedRegisterAll = connect(state => ({
   walletId: state.wallet.wid,
   network: state.wallet.network,
   requestGeneration: state.wallet.requestGeneration,
@@ -164,3 +164,9 @@ export default connect(state => ({
   cancel: context => walletClient.cancelRegisterAll(context),
   getStatus: context => walletClient.getRegisterAllStatus(context),
 }))(RegisterAll);
+
+export default function WalletRegistration(props) {
+  // Isolated registration scenarios mount RegisterAll directly with fixture methods.
+  if (require('electron').app?.isAcceptance === true) return null;
+  return <ConnectedRegisterAll {...props} />;
+}

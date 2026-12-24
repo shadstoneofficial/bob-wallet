@@ -56,14 +56,22 @@ test('notice opens the internal panel, shows install readiness and ignores stale
   const source = fs.readFileSync(path.join(__dirname, '../../app/components/UpdateNotice/index.js'), 'utf8');
   const compiled = require('@babel/core').transformSync(source, {configFile:false,babelrc:false,
     presets:[['@babel/preset-env',{targets:{node:'current'}}],'@babel/preset-react']}).code;
+  const app = {isAcceptance: true};
   let resolve; const exports = {};
   new Function('require','exports',compiled)(name => {
+    if (name === 'electron') return {app};
     if (name==='react') return React;
     if (name==='react-router-dom') return {Link: p => React.createElement('a',{href:p.to},p.children)};
     if (name.endsWith('/ipc/ipc')) return {makeClient:()=>({getState:()=>new Promise(r=>{resolve=r;})})};
     if (name.endsWith('/i18n')) return {I18nContext:React.createContext({})};
     throw Error(name);
   },exports);
+  const isolated = new exports.default({});
+  isolated.componentDidMount();
+  assert.equal(resolve, undefined, 'no sidebar polling in isolated mode');
+  assert.equal(isolated.render(), null);
+  isolated.componentWillUnmount();
+  app.isAcceptance = false;
   const view = new exports.default({}); const render = () => require('react-dom/server').renderToStaticMarkup(view.render());
   for (const locale of ['en','zh-CN','ru-RU','th-TH']) {
     const strings=require(`../../locales/${locale}.json`); view.context={t:key=>strings[key]};

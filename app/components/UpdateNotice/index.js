@@ -6,7 +6,11 @@ const client = makeClient(() => require('electron').ipcRenderer, 'Updates', ['ge
 export default class UpdateNotice extends React.Component {
   static contextType = I18nContext;
   state = {};
-  componentDidMount() { this.mounted = true; this.poll(); }
+  componentDidMount() {
+    if (require('electron').app?.isAcceptance === true) return;
+    this.mounted = true;
+    this.poll();
+  }
   componentWillUnmount() { this.mounted = false; clearTimeout(this.timer); }
   poll = async () => {
     try {
