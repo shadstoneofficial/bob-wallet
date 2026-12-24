@@ -55,7 +55,7 @@ async function main() {
         assert(status.ok && status.shutdownCompleted && status.backendErrors.length === 0, 'Clean backend shutdown required.');
         assert(parseStructuredEvents(result.stdout + result.stderr).length === 0, 'Unexpected structured backend errors.');
         const report = JSON.parse(fs.readFileSync(path.join(config.userData, `pending-desktop-result-${run}.json`), 'utf8'));
-        assert(report.ok, report.error);
+        assert(report.functionalPassed ?? report.ok, report.error);
         assert(report.evidence.created && report.evidence.originalListingPreserved);
         assert.equal(report.evidence.manualRetryCalls, 0);
         assert(report.phase === (run < 3 ? 'restart-required' : 'complete'));
@@ -78,7 +78,12 @@ async function main() {
   evidence.functionalPassed = true;
   evidence.visualSequencePassed = false;
   try {
-    Object.assign(evidence, checkPendingScreenshots(path.join(root, 'pending', 'user-data')));
+    const captures = evidence.cases[0].reports.map(r => r.visual);
+    if (captures.some(v => v && !v.captured)) {
+      evidence.visualError = 'A screenshot could not be captured. See the per-run visual attempts.';
+    } else {
+      Object.assign(evidence, checkPendingScreenshots(path.join(root, 'pending', 'user-data')));
+    }
   } catch (error) {
     evidence.visualError = 'Could not check PNG text. Verify macOS Vision, Swift and the three screenshot files.';
     throw error;

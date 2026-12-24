@@ -150,3 +150,11 @@ Fixtures are on the explicit `/acceptance-fixtures` route, not an unconditional 
 - Retained restore unit fixtures separately drive real replay/locks over in-memory data and WalletDB close/reopen; do not label these as embedded restart tests.
 - The ambiguity journal also has a separate two-process disk-backed bdb test.
 - No installer, signed app, packaged UI, real wallet, existing Bob profile, live transaction, PR merge, tag or release is covered or authorized by these source tests.
+
+## Pending publication and recovery checks on macOS
+
+Run the pending desktop scenario with the matching packaged app, local Market source and isolated Python environment. Quit normal Bob first. To reproduce macOS background rendering conditions, hide the isolated window with Command-H once launch three has started. Keep the Mac awake. The test briefly disables background throttling only while capturing the pending notice. It restores the prior setting even on capture errors.
+
+The runner records functional and screenshot verdicts separately in `evidence.json`. A failed capture must still allow the 65-second duplicate check to run. Each report includes `visual.attempts` with paint readiness, empty image flags and SHA-256 hashes when available. The complete test requires three stable captures and independent Vision checks of the saved text. A missing or incorrect image is a failure even if the publisher succeeds. Keep the full evidence directory private.
+
+For a two-launch recovery check, run `node scripts/recovery-check.cjs "$PWD" "/absolute/path/to/Bob LearnHNS.app" "/fresh/path/recovery.json"` from the matching source directory. Use an isolated copy of the app with the test kit's identity and trust checks completed. The default scenario uses five disposable SPV wallets. The helper requests normal quit only after checking the child PID, bundle identifier and executable file identity. A manual quit is recorded separately.

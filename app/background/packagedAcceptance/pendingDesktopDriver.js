@@ -1,31 +1,47 @@
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const {writeJsonAtomic} = require('./runtime');
 
-// A DOM read can see React's new text before Chromium has presented that frame.
-// Request a repaint, cross a paint opportunity and compare successive snapshots.
-// The external macOS runner also checks the text in the saved pixels.
-async function capturePendingFrame(contents, expected) {
+// An occluded macOS window can stop delivering animation frames while the
+// DOM and publisher keep advancing. Only unthrottle the isolated test window
+// during capture. Neither the scheduler nor the retry policy is driven here.
+async function capturePendingFrame(contents, expected, trace = [], priorHash) {
+  const throttled = contents.getBackgroundThrottling();
   let previous;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    contents.invalidate();
-    const ready = await contents.executeJavaScript(`new Promise(resolve => {
-      const timer = setTimeout(() => resolve(false), 2000);
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        clearTimeout(timer);
-        const notice = document.querySelector('[data-testid=pending-fixture] .exchange-pending-publication');
-        resolve(!!notice && notice.innerText.includes(${JSON.stringify(expected)}));
-      }));
-    })`);
-    if (!ready) {previous = null; continue;}
-    const image = await contents.capturePage();
-    if (image.isEmpty()) {previous = null; continue;}
-    const png = image.toPNG();
-    if (previous && png.equals(previous)) return png;
-    previous = png;
+  try {
+    contents.setBackgroundThrottling(false);
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const entry = {attempt};
+      trace.push(entry);
+      contents.invalidate();
+      entry.ready = await contents.executeJavaScript(`new Promise(resolve => {
+        const timer = setTimeout(() => resolve('paint-timeout'), 2000);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          clearTimeout(timer);
+          const notice = document.querySelector('[data-testid=pending-fixture] .exchange-pending-publication');
+          resolve(notice && notice.innerText.includes(${JSON.stringify(expected)}) ? 'ready' : 'notice-mismatch');
+        }));
+      })`);
+      if (entry.ready !== 'ready') {previous = null; continue;}
+      const image = await contents.capturePage();
+      entry.empty = image.isEmpty();
+      if (entry.empty) {previous = null; continue;}
+      const png = image.toPNG();
+      entry.sha256 = crypto.createHash('sha256').update(png).digest('hex');
+      if (entry.sha256 === priorHash) {
+        entry.stale = true;
+        previous = null;
+        continue;
+      }
+      if (previous && png.equals(previous)) return png;
+      previous = png;
+    }
+    throw Error('Pending status did not produce a stable screenshot: ' + expected);
+  } finally {
+    if (!contents.isDestroyed()) contents.setBackgroundThrottling(throttled);
   }
-  throw Error('Pending status did not produce a stable screenshot: ' + expected);
 }
 
 // Observes the real timer and UI. Never calls sweep(), manual retry or alters time.
@@ -42,10 +58,25 @@ async function runPendingDesktop({config, window, market, app}) {
     throw Error(`Pending desktop timed out: ${label}`);
   };
   const text = () => js("document.querySelector('[data-testid=pending-fixture]')?.innerText || ''");
+  const visual = {captured: false, attempts: []};
   const capture = async (label, expected) => {
-    const png = expected ? await capturePendingFrame(window.webContents, expected)
-      : (await window.webContents.capturePage()).toPNG();
-    fs.writeFileSync(path.join(config.userData, `pending-${run}-${label}.png`), png);
+    // Capture errors are still fatal to visual acceptance, but must not skip
+    // the next scheduler tick or lose the independent functional evidence.
+    try {
+      visual.windowVisible = window.isVisible();
+      const previous = ['waiting', 'retry'][run - 2];
+      const file = name => path.join(config.userData, name);
+      let priorHash;
+      if (previous) {
+        const prior = file(`pending-${run - 1}-${previous}.png`);
+        if (fs.existsSync(prior)) priorHash = crypto.createHash('sha256').update(fs.readFileSync(prior)).digest('hex');
+      }
+      const png = await capturePendingFrame(window.webContents, expected, visual.attempts, priorHash);
+      fs.writeFileSync(file(`pending-${run}-${label}.png`), png);
+      visual.captured = true;
+    } catch {
+      visual.error = 'Could not save a stable ' + label + ' screenshot.';
+    }
   };
   const reportPath = path.join(config.userData, `pending-desktop-result-${run}.json`);
   try {
@@ -85,11 +116,11 @@ async function runPendingDesktop({config, window, market, app}) {
         'Acceptance must persist through the next scheduler tick.');
     }
     assert(!await js("!!document.querySelector('input.login_password_input')"), 'No publisher unlock prompt.');
-    writeJsonAtomic(reportPath, {ok: true, run, phase: run === 3 ? 'complete' : 'restart-required', evidence: state,
-      realTimers: true, manualRetryCalls: state.manualRetryCalls});
+    writeJsonAtomic(reportPath, {ok: visual.captured, functionalPassed: true, run,
+      phase: run === 3 ? 'complete' : 'restart-required', evidence: state,
+      realTimers: true, manualRetryCalls: state.manualRetryCalls, visual});
   } catch (error) {
-    await capture('failure').catch(() => {});
-    writeJsonAtomic(reportPath, {ok: false, run, error: error.message});
+    writeJsonAtomic(reportPath, {ok: false, run, error: error.message, visual});
   } finally {
     // Production closeDB owns publisher shutdown; exercise it via normal app quit.
     app.quit();

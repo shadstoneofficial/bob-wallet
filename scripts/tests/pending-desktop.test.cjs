@@ -6,21 +6,81 @@ const Address = require('hsd/lib/primitives/address');
 const {createLockScript} = require('shakedex/src/script');
 const {validatePendingFixture, createPendingAcceptanceRuntime} = require('../../app/background/packagedAcceptance/pendingRuntime');
 const {wrapAcceptanceDbMethods} = require('../../app/background/packagedAcceptance/policy');
-const {capturePendingFrame} = require('../../app/background/packagedAcceptance/pendingDesktopDriver');
+const {capturePendingFrame, runPendingDesktop} = require('../../app/background/packagedAcceptance/pendingDesktopDriver');
 const {observedStatus} = require('../lib/pending-screenshots.cjs');
 
-test('desktop capture discards a stale first frame and fails when frames never settle', async () => {
-  const frames = ['waiting', 'retry', 'retry'];
-  const contents = {
+function mockContents(frames) {
+  return {
+    throttled: true,
+    getBackgroundThrottling() {return this.throttled;},
+    setBackgroundThrottling(value) {this.throttled = value;},
+    isDestroyed: () => false,
     invalidate() {},
-    executeJavaScript: async () => true,
-    capturePage: async () => ({isEmpty: () => false, toPNG: () => Buffer.from(frames.shift())}),
+    executeJavaScript: async () => 'ready',
+    async capturePage() {
+      assert.equal(this.throttled, false);
+      const frame = frames.shift();
+      return {isEmpty: () => !frame, toPNG: () => Buffer.from(frame)};
+    },
   };
-  assert.equal((await capturePendingFrame(contents, 'retry')).toString(), 'retry');
+}
+
+test('desktop capture requires stable frames distinct from the prior run and restores throttling', async () => {
+  const frames = ['retry', 'retry', null, 'published', 'published'];
+  const contents = mockContents(frames);
+  const trace = [];
+  const hash = require('node:crypto').createHash('sha256').update('retry').digest('hex');
+  const png = await capturePendingFrame(contents, 'accepted', trace, hash);
+  assert.equal(png.toString(), 'published');
+  assert(contents.throttled && trace[0].stale && trace[1].stale && trace[2].empty);
+  assert.equal(trace[3].sha256, trace[4].sha256);
   frames.push('waiting', 'retry', 'waiting', 'retry', 'waiting');
   await assert.rejects(capturePendingFrame(contents, 'retry'), /stable screenshot/);
-  contents.executeJavaScript = async () => false;
+  assert(contents.throttled);
+  contents.throttled = false;
+  contents.executeJavaScript = async () => 'paint-timeout';
   await assert.rejects(capturePendingFrame(contents, 'accepted'), /stable screenshot/);
+  assert.equal(contents.throttled, false);
+});
+
+test('a failed acceptance capture does not skip the duplicate suppression check', async t => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const userData = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'bob-capture-'));
+  t.after(() => fs.rmSync(userData, {recursive: true, force: true}));
+  const contents = mockContents([]);
+  contents.executeJavaScript = async code => {
+    if (code.includes('requestAnimationFrame')) return 'paint-timeout';
+    if (code.includes('login_password_input')) return false;
+    if (code.includes('innerText')) return 'Pending notice accepted by';
+    return true;
+  };
+  let quit = false;
+  let reads = 0;
+  const market = {
+    beginDesktopRun: async () => 3,
+    describe: async () => {
+      reads++;
+      return {creations: 1, prohibitedWalletCalls: 0, manualRetryCalls: 0, originalListingPreserved: true,
+        publication: {status: 'published', attempts: 2}};
+    },
+  };
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const task = runPendingDesktop({config: {userData, marketAutomation: true, scenario: 'pending-publication'},
+    window: {webContents: contents, isVisible: () => false}, market, app: {quit() {quit = true;}}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert(!quit && reads === 1);
+  t.mock.timers.tick(64999);
+  await new Promise(resolve => setImmediate(resolve));
+  assert(!quit && reads === 1);
+  t.mock.timers.tick(1);
+  await task;
+  assert(quit && reads === 2 && contents.throttled);
+  const result = JSON.parse(fs.readFileSync(path.join(userData, 'pending-desktop-result-3.json')));
+  assert(!result.ok && result.functionalPassed && !result.visual.captured && result.visual.error);
+  assert.equal(result.visual.attempts.length, 5);
+  assert(result.visual.attempts.every(entry => entry.ready === 'paint-timeout'));
+  assert(!fs.readdirSync(userData).some(name => name.endsWith('.png')));
 });
 
 test('visual check identifies the notice independently of filenames, including stale or ambiguous text', () => {
