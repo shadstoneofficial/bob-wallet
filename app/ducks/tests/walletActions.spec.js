@@ -9,6 +9,7 @@ import {
   invalidateWalletRequests,
   waitForWalletSync,
 } from '../walletActions';
+import {NEW_BLOCK_STATUS} from '../nodeReducer';
 import walletReducer, {
   SET_RESCAN_STATE,
   SET_TRANSACTIONS,
@@ -108,6 +109,8 @@ test('wallet OPEN covenants resolve history names without hosted RPC growth', as
   };
   await fetchTransactions()(dispatch, () => state);
 
+  t.deepEqual(actions.filter(action => action.type === NEW_BLOCK_STATUS).map(action => action.payload),
+    [{processed: 0, total: 2}, null], 'reports progress and clears it after loading');
   t.equal(lookupStub.callCount, 0, 'no getnamebyhash request is needed');
   const result = actions.find(action => action.type === SET_TRANSACTIONS);
   t.equal(result.payload.get('bid').meta.domain, 'fixture-name');

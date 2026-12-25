@@ -127,7 +127,10 @@ export default class Overview extends Component {
     walletSync: PropTypes.bool,
     walletHeight: PropTypes.number,
     rescanHeight: PropTypes.number,
-    newBlockStatus: PropTypes.string,
+    newBlockStatus: PropTypes.shape({
+      processed: PropTypes.number.isRequired,
+      total: PropTypes.number.isRequired,
+    }),
     updateStage: PropTypes.string,
     names: PropTypes.object.isRequired,
     isFetchingNames: PropTypes.bool,
@@ -334,7 +337,7 @@ export default class Overview extends Component {
     if (walletSync && !rescanHeight) return t('rescanning');
 
     if (newBlockStatus) {
-      return newBlockStatus;
+      return t('txnsProcessing', newBlockStatus.processed, newBlockStatus.total);
     }
 
     if (walletSync && rescanHeight) {

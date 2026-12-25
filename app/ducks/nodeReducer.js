@@ -44,7 +44,7 @@ export function getInitialState() {
       height: 0,
       tip: '',
     },
-    newBlockStatus: '',
+    newBlockStatus: null,
     explorer: {
       label: '',
       tx: '',

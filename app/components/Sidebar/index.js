@@ -48,7 +48,10 @@ class Sidebar extends Component {
     walletInitialized: PropTypes.bool.isRequired,
     walletType: PropTypes.string.isRequired,
     tip: PropTypes.string.isRequired,
-    newBlockStatus: PropTypes.string.isRequired,
+    newBlockStatus: PropTypes.shape({
+      processed: PropTypes.number.isRequired,
+      total: PropTypes.number.isRequired,
+    }),
     spv: PropTypes.bool.isRequired,
     walletWatchOnly: PropTypes.bool.isRequired,
     walletSync: PropTypes.bool.isRequired,
@@ -267,7 +270,9 @@ class Sidebar extends Component {
         <UpdateNotice onStage={this.props.setUpdateStage} />
         {newBlockStatus ? (
           <div className="sidebar__footer__row">
-            <div className="sidebar__footer__title">{newBlockStatus}</div>
+            <div className="sidebar__footer__title">
+              {t('txnsProcessing', newBlockStatus.processed, newBlockStatus.total)}
+            </div>
           </div>)
           : null
         }

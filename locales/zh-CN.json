@@ -1143,6 +1143,7 @@
   "txViewSignedByNobody": "尚无成员为此交易签名。",
   "txnsEmpty": "您还没有交易记录",
   "txnsLoading": "正在加载交易记录...",
+  "txnsProcessing": "正在处理交易 %s/%s",
   "txnsSpendableAfter": "交易后可用余额 %s HNS",
   "overviewUpdatesDisabled": "已禁用",
   "overviewUpdatesUnchecked": "尚未检查",

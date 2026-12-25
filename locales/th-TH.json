@@ -1143,6 +1143,7 @@
   "txViewSignedByNobody": "ยังไม่มีสมาชิกลงนามในธุรกรรมนี้",
   "txnsEmpty": "คุณไม่มีธุรกรรมใดๆ",
   "txnsLoading": "กำลังโหลดประวัติการทำธุรกรรม...",
+  "txnsProcessing": "กำลังประมวลผลธุรกรรม %s/%s",
   "txnsSpendableAfter": "ยอดที่ใช้ได้หลังทำรายการ %s HNS",
   "overviewUpdatesDisabled": "ปิดการอัปเดต",
   "overviewUpdatesUnchecked": "ยังไม่ได้ตรวจสอบ",

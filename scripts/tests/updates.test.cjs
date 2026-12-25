@@ -263,7 +263,7 @@ test('updater view renders all four locales and discards late responses after un
   }
 });
 
-test('menu waits for a reopened renderer before navigation and checking', async () => {
+function menuFixture() {
   const source = fs.readFileSync(path.join(__dirname, '../../app/menu.js'), 'utf8');
   const compiled = require('@babel/core').transformSync(source, {configFile: false, babelrc: false,
     presets: [['@babel/preset-env', {targets: {node: 'current'}}]]}).code;
@@ -271,14 +271,31 @@ test('menu waits for a reopened renderer before navigation and checking', async 
   let ready;
   const exports = {};
   new Function('require', 'exports', compiled)(name => {
-    if (name === 'electron') return {dialog: {showErrorBox: () => calls.push('error')}};
+    if (name === 'electron') return {
+      app: {quit: () => calls.push('quit')},
+      dialog: {showErrorBox: () => calls.push('error')},
+    };
     if (name === './mainWindow') return {__esModule: true,
-      default: () => calls.push('show'), waitForMainWindowReady: () => new Promise(resolve => {ready = resolve;}),
+      getMainWindow: () => null, default: () => calls.push('show'), waitForMainWindowReady: () => new Promise(resolve => {ready = resolve;}),
       dispatchToMainWindow: action => calls.push(action.payload.args[0])};
     if (name === '../package.json') return require('../../package.json');
     return require(name);
   }, exports);
   const menu = new exports.default({checkUpdates: async () => calls.push('check')});
+  return {menu, calls, ready: () => ready()};
+}
+
+test('macOS Command-Q requests normal quit without waiting for the renderer', () => {
+  const {menu, calls} = menuFixture();
+  const items = menu.buildDarwinTemplate().flatMap(section => section.submenu);
+  const quit = items.filter(item => item.accelerator === 'Command+Q');
+  assert.equal(quit.length, 1);
+  quit[0].click();
+  assert.deepEqual(calls, ['quit']);
+});
+
+test('menu waits for a reopened renderer before navigation and checking', async () => {
+  const {menu, calls, ready} = menuFixture();
   const request = menu.openUpdates();
   assert.deepEqual(calls, ['show']);
   ready(); await request;

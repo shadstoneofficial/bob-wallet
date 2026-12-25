@@ -659,6 +659,8 @@
   "txDescUnknown": "Transacció desconeguda",
   "txDescUpdate": "Registre actualitzat",
   "txnsEmpty": "No tens cap transacció",
+  "txnsLoading": "Carregant l’historial de transaccions...",
+  "txnsProcessing": "Processant transaccions %s/%s",
   "txnsSpendableAfter": "Saldo disponible després de la transacció %s HNS",
   "overviewUpdatesDisabled": "Desactivades",
   "overviewUpdatesUnchecked": "Sense comprovar",

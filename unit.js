@@ -108,3 +108,4 @@ require('./app/pages/AcountLogin/updateNavigation.spec');
 
 require('./app/pages/Exchange/tests/marketRenewal.spec');
 require('./app/components/Transactions/history.spec');
+require('./app/pages/Account/history.spec');
