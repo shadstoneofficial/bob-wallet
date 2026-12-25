@@ -1143,6 +1143,7 @@
   "txViewSignedByNobody": "Ни один участник еще не подписал эту сделку.",
   "txnsEmpty": "У вас нет транзакций",
   "txnsLoading": "Загрузка истории транзакций...",
+  "txnsProcessing": "Обработка транзакций %s/%s",
   "txnsSpendableAfter": "Доступно после операции %s HNS",
   "overviewUpdatesDisabled": "Отключены",
   "overviewUpdatesUnchecked": "Не проверялось",

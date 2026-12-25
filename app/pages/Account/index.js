@@ -180,7 +180,7 @@ export default class Account extends Component {
             {t('transactionHistory')}
             {isFetching && (
               <div className="account__transactions__loading">
-                Loading transactions...
+                {t('txnsLoading')}
               </div>
             )}
           </div>

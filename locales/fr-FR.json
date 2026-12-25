@@ -663,6 +663,8 @@
   "txViewSignedByNMembers": "Signé par %s membres:",
   "txViewSignedByNobody": "Aucun membre n'a signé cette transaction.",
   "txnsEmpty": "Vous n'avez aucune transaction",
+  "txnsLoading": "Chargement de l’historique des transactions...",
+  "txnsProcessing": "Traitement des transactions %s/%s",
   "txnsSpendableAfter": "Solde disponible après transaction %s HNS",
   "overviewUpdatesDisabled": "Désactivées",
   "overviewUpdatesUnchecked": "Non vérifié",

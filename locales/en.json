@@ -1143,6 +1143,7 @@
   "txViewSignedByNobody": "No member has signed this transaction yet.",
   "txnsEmpty": "You do not have any transactions",
   "txnsLoading": "Loading transaction history...",
+  "txnsProcessing": "Processing transactions %s/%s",
   "txnsSpendableAfter": "Spendable after %s HNS",
   "overviewUpdatesDisabled": "Disabled",
   "overviewUpdatesUnchecked": "Not checked",

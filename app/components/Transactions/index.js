@@ -46,20 +46,29 @@ export default class Transactions extends Component {
     walletHeight: PropTypes.number.isRequired,
     spendableBalance: PropTypes.number,
     isFetching: PropTypes.bool.isRequired,
-    transactionStatus: PropTypes.string,
+    transactionStatus: PropTypes.shape({
+      processed: PropTypes.number.isRequired,
+      total: PropTypes.number.isRequired,
+    }),
     walletRequestGeneration: PropTypes.number.isRequired,
   };
 
   static contextType = I18nContext;
 
   async componentDidMount() {
-    const itemsPerPage = await dbClient.get(TX_VIEW_ITEMS_PER_PAGE_KEY);
-
-    this.setState({
-      itemsPerPage: itemsPerPage || 5,
-    });
-
+    // History can load with the default page size while the preference is read.
+    this.restorePageSize = true;
     this.props.fetchTransactions();
+
+    let saved;
+    try {
+      saved = await dbClient.get(TX_VIEW_ITEMS_PER_PAGE_KEY);
+    } catch {
+      return; // A missing preference must not block wallet history.
+    }
+    if (this.restorePageSize && ITEM_PER_DROPDOWN.some(item => item.value === saved)) {
+      this.setState({itemsPerPage: saved, currentPageIndex: 0});
+    }
   }
 
   async componentDidUpdate(prevProps, prevState) {
@@ -84,8 +93,20 @@ export default class Transactions extends Component {
   }
 
   componentWillUnmount() {
+    this.restorePageSize = false;
     this.refreshTransactions.cancel();
   }
+
+  selectPageSize = async itemsPerPage => {
+    // A late read must not undo a choice made on the current screen.
+    this.restorePageSize = false;
+    this.setState({itemsPerPage, currentPageIndex: 0});
+    try {
+      await dbClient.put(TX_VIEW_ITEMS_PER_PAGE_KEY, itemsPerPage);
+    } catch {
+      console.warn('Could not save the transaction history page size.');
+    }
+  };
 
   refreshTransactions = debounce(() => this.props.fetchTransactions(), 5000)
 
@@ -175,11 +196,16 @@ export default class Transactions extends Component {
     const transactions = this.getTransactions();
 
     if (!transactions.length) {
+      const {isFetching, transactionStatus} = this.props;
+      let message = t('txnsEmpty');
+      if (isFetching) {
+        message = transactionStatus
+          ? t('txnsProcessing', transactionStatus.processed, transactionStatus.total)
+          : t('txnsLoading');
+      }
       result.push(
         <div key="empty" className="transactions__empty-list">
-          {this.props.isFetching
-            ? (this.props.transactionStatus || t('txnsLoading'))
-            : t('txnsEmpty')}
+          {message}
         </div>
       );
     }
@@ -248,13 +274,7 @@ export default class Transactions extends Component {
           <Dropdown
             className="transactions__go-to__dropdown transactions__items-per__dropdown"
             items={ITEM_PER_DROPDOWN}
-            onChange={async itemsPerPage => {
-              await dbClient.put(TX_VIEW_ITEMS_PER_PAGE_KEY, itemsPerPage);
-              this.setState({
-                itemsPerPage,
-                currentPageIndex: 0,
-              })
-            }}
+            onChange={this.selectPageSize}
             currentIndex={ITEM_PER_DROPDOWN.findIndex(({ value }) => value === this.state.itemsPerPage)}
           />
         </div>

@@ -659,6 +659,8 @@
   "txDescUnknown": "Transacción desconocida",
   "txDescUpdate": "Registro actualizado",
   "txnsEmpty": "No tienes ninguna transacción",
+  "txnsLoading": "Cargando el historial de transacciones...",
+  "txnsProcessing": "Procesando transacciones %s/%s",
   "txnsSpendableAfter": "Saldo disponible tras la transacción %s HNS",
   "overviewUpdatesDisabled": "Desactivadas",
   "overviewUpdatesUnchecked": "Sin comprobar",

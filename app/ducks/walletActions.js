@@ -439,7 +439,7 @@ export const fetchTransactions = () => async (dispatch, getState) => {
       if (!(i % 100)) {
         dispatch({
           type: NEW_BLOCK_STATUS,
-          payload: `Processing TX: ${i}/${txs.length}`,
+          payload: {processed: i, total: txs.length},
         });
       }
 
@@ -474,7 +474,7 @@ export const fetchTransactions = () => async (dispatch, getState) => {
     throw error;
   } finally {
     if (isCurrentWalletRequest(getState, generation, wid)) {
-      dispatch({type: NEW_BLOCK_STATUS, payload: ''});
+      dispatch({type: NEW_BLOCK_STATUS, payload: null});
       dispatch({
         type: SET_FETCHING,
         payload: false,
