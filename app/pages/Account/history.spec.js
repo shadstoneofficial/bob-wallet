@@ -1,15 +1,18 @@
 import React from 'react';
-import {renderToStaticMarkup} from 'react-dom/server';
+import {mount} from 'enzyme';
 import {Provider} from 'react-redux';
 import {MemoryRouter} from 'react-router-dom';
 import {createMemoryHistory} from 'history';
 import test from 'tape';
+import sinon from 'sinon';
+import dbClient from '../../utils/dbClient';
 import reducers from '../../ducks';
 import {I18nContext, predefinedLanguageItems, translateLocale} from '../../utils/i18n';
 import Account from './index';
 
 function historyPage(locale, isFetching, transactions = new Map(), progress = null) {
   const state = reducers(createMemoryHistory())(undefined, {type: '@@init'});
+  state.node.chain.progress = 1;
   state.node.newBlockStatus = progress;
   Object.assign(state.wallet, {
     wid: 'fixture', network: 'regtest', initialized: true, balanceReady: true,
@@ -17,13 +20,22 @@ function historyPage(locale, isFetching, transactions = new Map(), progress = nu
   });
   const store = {getState: () => state, subscribe: () => () => {}, dispatch: () => {}};
   const t = (key, ...args) => translateLocale(locale, null, key, ...args);
-  const root = document.createElement('div');
-  root.innerHTML = renderToStaticMarkup(
-    <Provider store={store}><MemoryRouter>
-      <I18nContext.Provider value={{t, locale}}><Account /></I18nContext.Provider>
-    </MemoryRouter></Provider>
-  );
-  return root.querySelector('.account__transactions');
+  // Keep the real history lifecycle, without Account analytics or a live wallet.
+  const sandbox = sinon.createSandbox();
+  let page;
+  try {
+    sandbox.stub(Account.WrappedComponent.prototype, 'componentDidMount');
+    sandbox.stub(dbClient, 'get').resolves(5);
+    page = mount(
+      <Provider store={store}><MemoryRouter>
+        <I18nContext.Provider value={{t, locale}}><Account /></I18nContext.Provider>
+      </MemoryRouter></Provider>
+    );
+    return page.find('.account__transactions').getDOMNode().cloneNode(true);
+  } finally {
+    page?.unmount();
+    sandbox.restore();
+  }
 }
 
 test('Account translates both loading indicators and clears them on empty history', t => {
